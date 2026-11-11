@@ -5,14 +5,13 @@
   "type": "module",
   "description": "RepairSystem - Sistema de Gestión de Reparaciones de Dispositivos Electrónicos",
   "workspaces": [
-    "apps/*"
+    "apps/web"
   ],
   "engines": {
     "node": ">=22"
   },
   "scripts": {
     "dev:web": "npm run dev -w apps/web",
-    "dev:api": "npm run dev -w apps/api",
     "build": "npm run build --workspaces --if-present",
     "lint": "eslint .",
     "format": "prettier --write .",

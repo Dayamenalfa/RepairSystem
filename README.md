@@ -9,23 +9,25 @@ Equipo: Miguel Castilla · Javier Fernandez · Dayanna Mendoza
 
 ## Stack
 
-| Capa | Tecnología |
-|------|------------|
-| Frontend | React 18, Vite 5, TypeScript, Tailwind CSS 3, React Router, TanStack Query |
-| Backend | Node.js, Express 5, TypeScript, Zod |
-| Base de datos | MySQL 8.4 (Docker en local) |
-| Calidad | ESLint, Prettier, Vitest, Husky, lint-staged, commitlint |
-| CI | GitHub Actions |
+| Capa          | Tecnología                                                                  |
+| ------------- | --------------------------------------------------------------------------- |
+| Frontend      | React 18, Vite 5, TypeScript, Tailwind CSS 3, React Router, TanStack Query  |
+| Backend       | Java 25, Spring Boot, Maven                                                 |
+| Base de datos | PostgreSQL 17 (Docker en local)                                             |
+| Calidad       | Web: ESLint, Prettier, Husky, commitlint · API: Maven + JUnit               |
+| CI            | GitHub Actions                                                              |
+
+El frontend y el backend se comunican por **API REST**.
 
 ## Primeros pasos (cada integrante)
 
-Requisitos: Git, Node.js (versión del archivo `.nvmrc`), Docker Desktop y VS Code.
+Requisitos: Git, Node.js (versión del archivo `.nvmrc`), JDK 25, Docker Desktop y VS Code.
 
 ```bash
 git clone git@github.com:Dayamenalfa/RepairSystem.git
 cd RepairSystem
 git switch develop
-npm install            # instala todo y activa los hooks de git
+npm install            # instala el frontend y activa los hooks de git
 cp .env.example .env   # en PowerShell: Copy-Item .env.example .env
 ```
 
@@ -34,21 +36,26 @@ cp .env.example .env   # en PowerShell: Copy-Item .env.example .env
 Abre **dos terminales** en la carpeta del proyecto:
 
 ```bash
-npm run dev:api   # API en http://localhost:3000  (prueba: /api/health)
-npm run dev:web   # Web en http://localhost:5173
+# Terminal 1 - API en http://localhost:8080  (prueba: /api/health)
+cd apps/api
+./mvnw spring-boot:run
+
+# Terminal 2 - Web en http://localhost:5173
+npm run dev:web
 ```
 
 Base de datos (cuando la necesitemos): `npm run db:up` / `npm run db:down`.
 
 ## Comandos útiles
 
-| Comando | Qué hace |
-|---------|----------|
-| `npm run lint` | Revisa errores de código |
-| `npm run format` | Da formato automático |
-| `npm run typecheck` | Revisa los tipos de TypeScript |
-| `npm test` | Corre las pruebas |
-| `npm run build` | Compila web y API |
+| Comando                        | Qué hace                                |
+| ------------------------------ | --------------------------------------- |
+| `npm run lint`                 | Revisa errores del código del frontend  |
+| `npm run format`               | Da formato automático al frontend       |
+| `npm run typecheck`            | Revisa los tipos de TypeScript          |
+| `npm run build`                | Compila el frontend                     |
+| `cd apps/api && ./mvnw test`   | Corre las pruebas de la API             |
+| `cd apps/api && ./mvnw verify` | Compila y prueba la API                 |
 
 ## Flujo de trabajo
 
