@@ -1,6 +1,10 @@
 node_modules/
 dist/
 build/
+target/
+*.class
+.idea/
+*.iml
 .env
 .env.*
 !.env.example

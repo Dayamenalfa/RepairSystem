@@ -4,7 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import globals from 'globals'
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/node_modules/**', '**/coverage/**'] },
+  { ignores: ['**/dist/**', '**/node_modules/**', '**/coverage/**', 'apps/api/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -15,10 +15,6 @@ export default tseslint.config(
       'react-hooks/exhaustive-deps': 'warn',
     },
     languageOptions: { globals: globals.browser },
-  },
-  {
-    files: ['apps/api/**/*.ts'],
-    languageOptions: { globals: globals.node },
   },
   {
     rules: {

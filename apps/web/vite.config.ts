@@ -9,7 +9,7 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    // En desarrollo, las llamadas a /api se redirigen a la API de Node.
-    proxy: { '/api': 'http://localhost:3000' },
+    // En desarrollo, las llamadas a /api se redirigen a la API de Spring Boot.
+    proxy: { '/api': 'http://localhost:8080' },
   },
 })
