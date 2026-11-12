@@ -2,6 +2,35 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  @apply bg-surface-secondary font-sans text-slate-900;
+:root {
+  --page-max-width: 1200px;
+  --section-gap: 56px;
+  --card-padding: 24px;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    @apply bg-canvas font-sans text-body-sm text-carbon;
+  }
+
+  /* Sin color en hover/foco: se usa subrayado o cambio de peso. */
+  a:hover {
+    @apply underline;
+  }
+
+  /* Foco visible en monocromo (accesibilidad). */
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-carbon;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 }

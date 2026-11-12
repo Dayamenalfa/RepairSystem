@@ -9,7 +9,7 @@
 | **Programa** | Ingeniería de Sistemas |
 | **Asignatura** | Programación Web |
 | **Autores** | Miguel Castilla · Javier Fernandez · Dayanna Mendoza |
-| **Versión** | 0.1 |
+| **Versión** | 0.2 |
 
 ---
 
@@ -18,20 +18,22 @@
 ### 1. Proyecto
 | Documento | Estado |
 |-----------|--------|
-| `proyecto/descripcion-general.md` — resumen, problemática, objetivos, alcance | Pendiente |
-| `proyecto/glosario.md` — términos del dominio y del sistema | Pendiente |
+| [Descripción general](proyecto/descripcion-general.md) | Listo |
+| [Glosario](proyecto/glosario.md) | Listo |
+| [Registro de decisiones](proyecto/decisiones.md) | Listo |
 
 ### 2. Requerimientos
 | Documento | Estado |
 |-----------|--------|
-| `requirements/RF-XXX-*.md` — un archivo por requerimiento funcional | Pendiente |
-| `requirements/RNF-001-requisitos-no-funcionales.md` | Pendiente |
+| [Matriz de requerimientos (RF-001 a RF-020 y RNF)](requirements/README.md) | Listo |
+| `requirements/RF-XXX-*.md` — un archivo por requerimiento, estilo iQFleet | Pendiente, por lotes |
 
 ### 3. Arquitectura
 | Documento | Estado |
 |-----------|--------|
-| `architecture/overview.md` — capas, flujo de petición, decisiones | Pendiente |
-| `architecture/modelo-datos.md` — entidades y relaciones | Pendiente |
+| [Modelo de datos](architecture/modelo-datos.md) | Listo (borrador) |
+| [Contrato de la API REST](architecture/contrato-api.md) | Listo (borrador) |
+| `architecture/overview.md` — capas del backend, flujo de petición | Pendiente |
 
 ### 4. Casos de uso
 | Documento | Estado |
@@ -42,5 +44,16 @@
 | Documento | Estado |
 |-----------|--------|
 | [Git y flujo de trabajo](standards/GIT.md) | Listo |
-| [Estándares de frontend](standards/FRONTEND_STANDARDS.md) | Copiado de iQFleet, pendiente de adaptar |
+| [Estándares de frontend](standards/FRONTEND_STANDARDS.md) | Listo |
 | `standards/BACKEND_STANDARDS.md` | Pendiente |
+
+### 6. Diseño
+| Documento | Estado |
+|-----------|--------|
+| [Referencia de diseño y su adaptación](design/README.md) | Listo |
+
+### 7. Trabajo con otras IA
+| Documento | Estado |
+|-----------|--------|
+| [Contexto del frontend para IA de desarrollo](ai/CONTEXTO_FRONTEND.md) | Listo |
+| [Prompt con puntos de revisión](ai/PROMPT_IA.md) | Listo |

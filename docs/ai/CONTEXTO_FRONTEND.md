@@ -1,0 +1,285 @@
+# Contexto del frontend de RepairSystem (para IA de desarrollo)
+
+> Este archivo es **autosuficiente**: contiene todo lo que una IA necesita para programar el frontend sin romper la compatibilidad con el resto del proyecto. Se entrega junto con `contrato-api.md` y `tailwind.config.ts` (adjuntarlos siempre).
+
+## 0. Reglas de oro (leer primero)
+
+1. **No cambies versiones ni agregues librerías** fuera de la lista pre-aprobada (sección 3). Si crees que hace falta algo, **detente y pregunta**.
+2. **No inventes rutas de la API.** El único contrato válido es `contrato-api.md`. Si falta algo, pregunta.
+3. **Solo se usan los tokens de diseño** de `tailwind.config.ts`. Prohibido hex directo, `shadow-*`, `rounded-lg` y clases de colores que no existan.
+4. **Todo el texto de la interfaz va en español (Colombia).**
+5. Trabaja **un hito a la vez**. En cada hito entrega los archivos completos con su ruta, los comandos a ejecutar y lo que debe verse. No avances hasta que el usuario confirme.
+6. En los **puntos de revisión (🔔)** detente y pide al usuario que envíe el reporte a Claude (sección 10). No continúes hasta recibir "REVISADO".
+7. Antes de dar un hito por terminado deben pasar `npm run lint`, `npm run typecheck` y `npm run build`.
+
+## 1. El proyecto
+
+RepairSystem es una aplicación web para **un solo taller independiente** de reparación de dispositivos electrónicos. Hay **un solo login** y tres roles:
+
+- **CLIENTE:** ve sus reparaciones (en proceso, terminadas), gestiona sus dispositivos, cotiza, solicita recogida/entrega a domicilio (genera un enlace `wa.me` de WhatsApp), chatea con el técnico, ve la tienda (lista de enlaces externos por marca), deja reseñas tras la entrega y ve las promociones del técnico.
+- **TECNICO:** gestiona órdenes de reparación y su progreso, calendario por prioridad, chat por cliente, noticias/promociones, inventario de materiales y gastos por proyecto, catálogo de servicios y precios, estadísticas y domicilios. Se registra subiendo un certificado.
+- **ADMIN:** verifica (aprueba/rechaza) los certificados de los técnicos.
+
+El **backend** es Spring Boot + PostgreSQL (lo hace otra parte del equipo). El frontend se construye **primero contra datos de prueba (mocks)** que respetan el contrato. **No toques `apps/api`.**
+
+## 2. Repositorio y qué existe ya
+
+Monorepo. Trabaja solo en `apps/web/`. Archivos que **ya existen** (no recrear; solo modificar cuando el hito lo indique):
+
+```
+apps/web/
+├── index.html
+├── package.json            (no editar a mano; instalar con npm -w apps/web)
+├── tsconfig.json           (alias @/* → src/*)
+├── vite.config.ts          (alias @, proxy /api → http://localhost:8080)
+├── postcss.config.js
+├── tailwind.config.ts      (tokens de diseño; fuente de verdad)
+└── src/
+    ├── main.tsx            (QueryClientProvider)
+    ├── App.tsx             (BrowserRouter con una ruta "/")
+    ├── vite-env.d.ts
+    ├── styles/globals.css
+    ├── lib/http.ts         (instancia de Axios, baseURL '/api')
+    ├── types/index.ts      (solo HealthStatus por ahora)
+    ├── services/healthService.ts
+    ├── hooks/useHealth.ts
+    ├── pages/HomePage.tsx
+    └── components/{ui,layout}/.gitkeep
+```
+
+Comandos (desde la raíz del repo): `npm run dev:web` (servidor en :5173), `npm run lint`, `npm run typecheck`, `npm run build`, `npm run format`.
+
+## 3. Stack y compatibilidad
+
+| Herramienta | Versión | Cuidado |
+|---|---|---|
+| Node.js | 24 | |
+| Vite / plugin-react | 5.x / 4.x | |
+| React | 18.x | No usar APIs de React 19 |
+| TypeScript | 5.x estricto | No actualizar |
+| **Tailwind CSS** | **3.x** | Config en `tailwind.config.ts`. **Nunca** `@theme` ni `@import "tailwindcss"` (eso es la v4) |
+| React Router | 6.x | `<Routes>`, `<Route>`, `<Outlet>`, `<Navigate>`; sin data routers |
+| TanStack Query | 5.x | Solo forma de objeto; `gcTime`, no `cacheTime`; `isPending` en mutaciones |
+| Axios | 1.x | Instancia única en `src/lib/http.ts` |
+| React Hook Form + `@hookform/resolvers` | 7.x + 5.x | |
+| **Zod** | **4.x** | API de la v4: `z.email()`, `z.string().min(…)`; no copiar ejemplos de la v3 sin comprobar |
+| Lucide React | instalada | Verifica que el ícono exista |
+
+**Pre-aprobadas** (instalar desde la raíz con `npm install <paquete> -w apps/web`): `@fontsource-variable/inter`, `recharts@2`, `date-fns`.
+
+**Prohibido:** `npm audit fix --force`, `--legacy-peer-deps`, subir versiones mayores, librerías de UI o de calendario, Tailwind 4, CSS-in-JS. Si `npm install` muestra un `ERESOLVE`, **detente y consulta**.
+
+## 4. Sistema de diseño (resumen; el detalle está en `tailwind.config.ts`)
+
+Estilo austero blanco/carbón: esquinas rectas, sin sombras, sin degradados, tipografía Inter.
+
+| Clase | Uso |
+|---|---|
+| `bg-canvas` / `bg-carbon` / `bg-fog` | Fondo blanco / franja oscura / franja gris clara |
+| `text-carbon` / `text-ash` / `text-canvas` | Texto principal / secundario / sobre fondo oscuro |
+| `border-concrete` | **Solo** bordes y divisores |
+| `status-success|warning|danger|info` y `-bg` | Solo estados y alertas, **siempre con texto** |
+| `text-display` (`text-display-sm` en móvil) | Un solo título grande por página pública (60px, peso 300) |
+| `text-heading` / `text-body` / `text-body-sm` / `text-xs` | 28px bold / 18px / 16px (por defecto) / 12px |
+| `py-section`, `py-hero`, `max-w-page` | Separación 56px / 100px y ancho máx. 1200px |
+
+Foco visible monocromo ya definido en `globals.css`. Hover sin color (subrayado). Colores de estado → ver mapa en `docs/standards/FRONTEND_STANDARDS.md` (sección 4.1), resumido:
+Orden: RECIBIDO neutral · EN_DIAGNOSTICO info · ESPERANDO_APROBACION warning · EN_REPARACION info · REPARADO/ENTREGADO success · CANCELADO danger. Prioridad: URGENTE danger · ALTA warning · resto neutral. Cotización: PENDIENTE_REVISION warning · COTIZADA info · APROBADA success · RECHAZADA danger · VENCIDA neutral. Domicilio: PENDIENTE warning · CONFIRMADA info · RECOGIDA/ENTREGADA success · CANCELADA danger.
+
+**Fuente:** en el hito 0 instalar `@fontsource-variable/inter` e importarla **una vez** en `src/main.tsx` (`import '@fontsource-variable/inter'`).
+
+## 5. Tipos TypeScript (copiar a `src/types/`; no renombrar campos)
+
+```ts
+export type Rol = 'CLIENTE' | 'TECNICO' | 'ADMIN'
+export type EstadoUsuario = 'ACTIVO' | 'PENDIENTE' | 'RECHAZADO' | 'INACTIVO' | 'BLOQUEADO'
+export type EstadoOrden =
+  | 'RECIBIDO' | 'EN_DIAGNOSTICO' | 'ESPERANDO_APROBACION'
+  | 'EN_REPARACION' | 'REPARADO' | 'ENTREGADO' | 'CANCELADO'
+export type GrupoEstado = 'NO_INICIADA' | 'EN_PROCESO' | 'TERMINADA' | 'CANCELADA'
+export type Prioridad = 'BAJA' | 'NORMAL' | 'ALTA' | 'URGENTE'
+export type TipoDispositivo = 'CELULAR' | 'PORTATIL' | 'TABLET' | 'CONSOLA' | 'TELEVISOR' | 'CONTROL' | 'OTRO'
+export type EstadoCotizacion = 'PENDIENTE_REVISION' | 'COTIZADA' | 'APROBADA' | 'RECHAZADA' | 'VENCIDA'
+export type EstadoDomicilio = 'PENDIENTE' | 'CONFIRMADA' | 'RECOGIDA' | 'ENTREGADA' | 'CANCELADA'
+export type Verificacion = 'PENDIENTE' | 'APROBADO' | 'RECHAZADO'
+export type MetodoPago = 'EFECTIVO' | 'TRANSFERENCIA'
+export type CategoriaTienda = 'CONTROLES' | 'CABLES' | 'CABEZALES' | 'KITS_LIMPIEZA' | 'PANTALLAS' | 'BATERIAS' | 'OTROS'
+
+export interface Page<T> { content: T[]; page: number; size: number; totalElements: number; totalPages: number }
+export interface ApiError { status: number; error: string; message: string; details: string[]; timestamp: string; path: string }
+
+export interface Usuario { id: number; nombres: string; apellidos: string; email: string; rol: Rol; estado: EstadoUsuario }
+export interface LoginResponse { token: string; expiresIn: number; usuario: Usuario }
+
+export interface Dispositivo {
+  id: number; clienteId: number; tipo: TipoDispositivo; marca: string; modelo: string
+  serial?: string; descripcion?: string; activo: boolean
+}
+
+export interface PasoLineaTiempo { estado: EstadoOrden; fecha: string; nota?: string }
+export interface Orden {
+  id: number; codigoSeguimiento: string; dispositivo: Dispositivo
+  clienteNombre: string; estado: EstadoOrden; grupo: GrupoEstado; prioridad: Prioridad
+  fallaReportada: string; diagnostico?: string; horasEstimadas: number
+  fechaIngreso: string; fechaEntregaEstimada?: string; fechaEntrega?: string
+  costoManoObra: number; costoMateriales: number; total: number; saldoPendiente: number
+  garantiaDias: number; progreso: number
+}
+export interface OrdenDetalle extends Orden {
+  lineaTiempo: PasoLineaTiempo[]; materiales: MaterialUsado[]; pagos: Pago[]
+  fotos: FotoOrden[]; resena?: Resena
+}
+export interface FotoOrden { id: number; url: string; momento: 'RECEPCION' | 'PROCESO' | 'ENTREGA'; descripcion?: string }
+export interface Pago { id: number; monto: number; metodo: MetodoPago; fecha: string; notas?: string }
+
+export interface Cotizacion {
+  id: number; estado: EstadoCotizacion; tipoDispositivo: TipoDispositivo; marca: string; modelo: string
+  problema: string; descripcion?: string; costoMateriales: number; costoManoObra: number
+  margenPorcentaje: number; total: number; horasEstimadas: number
+  fechaEntregaEstimada?: string; vigenteHasta?: string
+}
+
+export interface Material {
+  id: number; nombre: string; categoria: string; unidad: string
+  costoUnitario: number; stock: number; stockMinimo: number; activo: boolean
+}
+export interface MaterialUsado { materialId: number; nombre: string; cantidad: number; costoUnitario: number }
+export interface CompraMaterial { id: number; materialId: number; cantidad: number; costoTotal: number; fecha: string }
+
+export interface SolicitudDomicilio {
+  id: number; ordenId?: number; tipo: 'RECOGIDA' | 'ENTREGA'; estado: EstadoDomicilio
+  direccion: string; barrio?: string; referencias?: string
+  ventanaHoraria?: string; fechaPreferida?: string; whatsappUrl: string
+}
+
+export interface EventoCalendario {
+  ordenId: number; titulo: string; clienteNombre: string
+  inicio: string; fin: string; prioridad: Prioridad; estado: EstadoOrden
+}
+
+export interface Conversacion { id: number; clienteId: number; clienteNombre: string; ultimoMensaje?: string; noLeidos: number; fecha?: string }
+export interface Mensaje { id: number; conversacionId: number; remitenteRol: 'CLIENTE' | 'TECNICO'; texto: string; fecha: string; leido: boolean }
+
+export interface Noticia { id: number; titulo: string; texto: string; enlace?: string; imagenUrl?: string; vigenteHasta?: string }
+export interface EnlaceTienda { id: number; marca: string; modelo?: string; categoria: CategoriaTienda; nombre: string; url: string; tienda: string }
+export interface Resena { id: number; ordenId: number; calificacion: number; comentario?: string; fecha: string }
+
+export interface Notificacion { id: number; tipo: string; titulo: string; mensaje: string; enlaceInterno?: string; leida: boolean; fecha: string }
+
+export interface ConfiguracionTaller {
+  tarifaHora: number; margenPorcentaje: number; horasPorDia: number
+  horaInicio: string; horaFin: string; diasLaborales: string[]
+  telefonoWhatsapp: string; mensajeriaNombre: string; mensajeriaWhatsapp: string; garantiaDiasPorDefecto: number
+}
+export interface ServicioCatalogo {
+  id: number; tipoDispositivo: TipoDispositivo; marca: string; modelo?: string
+  problema: string; horasEstimadas: number; materiales: { materialId: number; cantidad: number }[]; activo: boolean
+}
+export interface TecnicoPendiente { id: number; nombres: string; apellidos: string; email: string; nombreTaller: string; verificacion: Verificacion; certificadoUrl: string; fechaCarga: string }
+```
+
+**Fórmula de cotización** (la calcula el backend; los mocks deben imitarla): `total = (costoMateriales + horasEstimadas × tarifaHora) × (1 + margenPorcentaje/100)`.
+
+## 6. Mocks (datos de prueba)
+
+`src/lib/http.ts` crea la instancia de Axios y, **si `import.meta.env.VITE_USE_MOCKS !== 'false'`**, le asigna el adaptador `mockAdapter` de `src/mocks/mockAdapter.ts`. Ese adaptador:
+- Resuelve `método + ruta` contra manejadores en `src/mocks/handlers/` (uno por módulo) y una base en memoria `src/mocks/db.ts`.
+- Respeta el contrato: rutas, paginación (`Page<T>`), códigos HTTP, formato `ApiError`, roles (lee el token falso para saber quién llama: `mock-token-cliente`, `mock-token-tecnico`, `mock-token-admin`).
+- Simula latencia de 300–600 ms.
+- Usuarios de prueba: `cliente@demo.com`, `tecnico@demo.com`, `admin@demo.com`, contraseña `Demo1234`.
+- Datos realistas en español: nombres colombianos, direcciones de Valledupar, precios en COP, 8–12 órdenes en distintos estados, 3 dispositivos por cliente, materiales con alguno bajo el stock mínimo, conversaciones, noticias, enlaces de tienda por marca (Sony, Samsung, Apple, Xiaomi, Nintendo…).
+
+Al conectar el backend se define `VITE_USE_MOCKS=false` en `apps/web/.env.local` y no cambia ninguna pantalla.
+
+## 7. Pantallas (qué debe tener cada una)
+
+Toda lista maneja **carga** (skeleton), **vacío** (`EmptyState`) y **error**. Toda página es responsiva (móvil y escritorio).
+
+**Públicas**
+- `/` Inicio: título `text-display`, propuesta de valor, botones "Iniciar sesión" y "Registrarme", enlace "Consultar mi reparación" (código de seguimiento).
+- `/login`: correo y contraseña; redirige según el rol. Enlaces a registro y a recuperar contraseña.
+- `/registro` (cliente): nombres, apellidos, documento, correo, teléfono, dirección, contraseña, casilla de **tratamiento de datos** obligatoria.
+- `/registro-tecnico`: lo anterior + nombre del taller + `FileUpload` del certificado (PDF/JPG/PNG, máx. 5 MB). Mensaje final: "Tu cuenta será revisada por nuestro equipo".
+- `/recuperar-password`: 3 pasos (correo → código de 6 dígitos → nueva contraseña).
+- `/seguimiento/:codigo`: estado y `Timeline` de la orden, sin datos personales.
+- `/privacidad`: política de tratamiento de datos (texto de ejemplo).
+
+**Cliente**
+- `/cliente/inicio`: saludo, tarjetas de noticias/promociones del técnico, resumen de reparaciones en proceso y accesos rápidos.
+- `/cliente/reparaciones`: `Tabs` En proceso / Terminadas; tarjeta o fila con dispositivo, estado (`OrderStatusBadge`), progreso y fecha estimada.
+- `/cliente/reparaciones/:id`: `Timeline`, datos del dispositivo, costos, abonos y saldo, fotos, garantía; botón "Dejar reseña" (`Rating` + comentario) **solo si `ENTREGADO` y sin reseña**; botón de aprobar/rechazar cotización cuando el estado es `ESPERANDO_APROBACION`.
+- `/cliente/dispositivos`: lista, crear, editar y desactivar (modal).
+- `/cliente/cotizar`: formulario paso a paso (dispositivo propio o nuevo → marca → modelo → problema o mantenimiento → descripción). Resultado: desglose (materiales, mano de obra, margen, total, fecha estimada) y botones "Aprobar" / "Rechazar". Si queda `PENDIENTE_REVISION`, mensaje de espera.
+- `/cliente/domicilio`: lista de solicitudes y formulario (tipo recogida/entrega, orden, dirección, barrio, referencias, ventana horaria). Al crear, mostrar el botón "Enviar por WhatsApp" que abre `whatsappUrl` en pestaña nueva. Botón "Cancelar" con motivo mientras no esté `RECOGIDA`/`ENTREGADA`.
+- `/cliente/tienda`: una sección por marca (acordeón o pestañas), filtros por modelo y categoría, buscador; cada enlace se abre en pestaña nueva con `rel="noopener noreferrer"`.
+- `/cliente/chat`: conversación única con el técnico (burbujas con hora, campo de envío, no leídos).
+- `/cliente/notificaciones`, `/cliente/perfil` (datos y preferencias de canales).
+
+**Técnico**
+- `/taller/inicio`: `StatCard` (órdenes en proceso, entregas de hoy, alertas de stock, satisfacción) y lista de próximas entregas por prioridad.
+- `/taller/reparaciones`: tabla filtrable (grupo, estado, prioridad, cliente) con progreso; botón "Registrar recepción" (modal: cliente, dispositivo, falla, prioridad, fotos).
+- `/taller/reparaciones/:id`: cambio de estado (solo transiciones válidas), prioridad, diagnóstico, **materiales usados** (agregar y ver costo), fotos, abonos, `Timeline`.
+- `/taller/calendario`: vista de semana (y mes) construida con CSS Grid, entregas por día y hora ordenadas por prioridad con `PriorityBadge`; clic abre la orden.
+- `/taller/chat`: lista de clientes (con no leídos) + conversación seleccionada; botón "Avisar por WhatsApp" (`wa.me`).
+- `/taller/noticias`: crear, editar y eliminar noticias/promociones (título, texto, enlace, vigencia).
+- `/taller/materiales`: inventario (stock, mínimo, `StockBadge`), registrar compra (cantidad y costo), alertas destacadas arriba.
+- `/taller/servicios` y `/taller/configuracion`: catálogo de servicios (horas y materiales); tarifa por hora, margen %, horas por día, horario, contacto de la mensajería.
+- `/taller/domicilios`: solicitudes con acciones de confirmar, recogida y entrega.
+- `/taller/estadisticas`: carga de trabajo (semana/mes), proyectos (en proceso / terminados / no iniciados), satisfacción (promedio y distribución), ingresos y gastos, materiales por agotarse. Gráficas con `recharts` o barras CSS.
+- `/taller/resenas`, `/taller/notificaciones`.
+
+**Admin**
+- `/admin/tecnicos`: tabla de técnicos con verificación `PENDIENTE`; ver certificado y Aprobar / Rechazar (con motivo).
+
+## 8. Navegación
+
+Menú lateral (`AppShell`) distinto por rol, con cabecera (nombre, campana de notificaciones con contador, cerrar sesión). Móvil: menú colapsable. `RequireRole` protege cada área. Tras iniciar sesión: `CLIENTE` → `/cliente/inicio`, `TECNICO` → `/taller/inicio`, `ADMIN` → `/admin/tecnicos`. El token se guarda en `localStorage` y se envía en `Authorization: Bearer`; un `401` cierra la sesión.
+
+## 9. Hitos y puntos de revisión
+
+| Hito | Contenido | Revisión |
+|---|---|---|
+| **H0** | Instalar `@fontsource-variable/inter`, `recharts@2`, `date-fns`; importar la fuente; confirmar que `HomePage` se ve con los tokens | |
+| **H1** | Tipos completos, `http.ts` con adaptador de mocks, `AuthContext`, `RequireRole`, esqueleto del enrutador por rol | |
+| **H2** | Kit UI completo (sección 4 de FRONTEND_STANDARDS) con una página temporal `/ui` que muestre todos los componentes | 🔔 **REVISIÓN 1** |
+| **H3** | Layouts (público y `AppShell` por rol), login, registro de cliente y de técnico, recuperar contraseña, `/privacidad` | 🔔 **REVISIÓN 2** |
+| **H4** | Área cliente I: inicio, reparaciones y detalle, dispositivos, notificaciones, seguimiento público | |
+| **H5** | Área cliente II: cotizar, domicilio, tienda, reseña, chat | 🔔 **REVISIÓN 3** |
+| **H6** | Técnico I: inicio, reparaciones y detalle (materiales, pagos), calendario | |
+| **H7** | Técnico II: materiales, servicios y configuración, noticias, domicilios, chat | 🔔 **REVISIÓN 4** |
+| **H8** | Técnico III: estadísticas, reseñas, admin de certificados | |
+| **H9** | Pulido: responsive, accesibilidad, estados de carga/vacío/error, textos, limpieza de `console.log`, README del frontend | 🔔 **REVISIÓN 5 (final)** |
+
+Al terminar cada hito: commit con formato `tipo(alcance): descripción` en una rama `feature/frontend-hN-nombre`.
+
+## 10. Reporte de revisión (lo que la IA debe pedir al usuario en cada 🔔)
+
+La IA debe mostrar este bloque, completado, y pedir al usuario que lo envíe a Claude junto con lo indicado:
+
+```
+🔔 PUNTO DE REVISIÓN <n> — Envíale esto a Claude
+Hitos completados: H_
+Rama: feature/frontend-h_-...
+Archivos creados o modificados (lista con rutas):
+- ...
+Dependencias instaladas (si hubo): ...
+Desviaciones del contrato o de los estándares (si hubo) y por qué: ...
+Dudas abiertas: ...
+
+El usuario debe adjuntar:
+1. La salida completa de: npm run lint · npm run typecheck · npm run build
+2. La salida de: git status --short
+3. Capturas de las pantallas nuevas (escritorio y móvil)
+4. El contenido de los archivos que Claude pida revisar
+```
+
+La IA **no continúa** hasta que el usuario escriba "REVISADO" (con las correcciones de Claude, si las hay).
+
+## 11. Definición de terminado (por hito)
+
+- `npm run lint`, `npm run typecheck` y `npm run build` pasan sin errores.
+- Solo tokens de diseño; textos en español; sin `any`; sin `console.log`.
+- Cada lista tiene estados de carga, vacío y error.
+- Se respeta el contrato de la API y los tipos de la sección 5.
+- La pantalla se ve bien en 375px y en 1280px.
+- El commit sigue el formato convencional.
