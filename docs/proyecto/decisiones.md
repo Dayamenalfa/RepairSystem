@@ -1,0 +1,20 @@
+# Registro de decisiones — RepairSystem
+
+Decisiones tomadas por el equipo. Si una decisión cambia, se agrega una fila nueva; no se borra la anterior.
+
+| # | Decisión | Motivo |
+|---|----------|--------|
+| D-01 | **Stack:** React 18 + Vite + TypeScript + Tailwind 3 (frontend); Spring Boot (Java 25, Maven) (backend); PostgreSQL | Recomendación de un mentor y experiencia previa con Spring Boot en iQFleet. El profesor no permitía otros programas y se asumen las consecuencias respecto al Avance 1 |
+| D-02 | **Un solo taller / técnico** en la versión inicial | Plazo de 2,5 semanas. El modelo incluye `tecnico_id` para crecer después |
+| D-03 | **Tres roles:** cliente, técnico y administrador. El administrador es el equipo del proyecto | El técnico sube un certificado que alguien debe verificar |
+| D-04 | **Un solo login** y redirección según el rol | Requisito del producto |
+| D-05 | **Cotización calculada:** `(materiales + horas × tarifa) × (1 + margen)`. El técnico carga precios de materiales, horas estimadas, tarifa por hora, margen y horas por día | El sistema calcula precio y plazo. El cliente debe aprobar la cotización |
+| D-06 | **Fecha de entrega asignada por el sistema** según horas estimadas, horas por día y disponibilidad del calendario | Lógica de backend; el frontend solo muestra el resultado |
+| D-07 | **Domicilio por enlace `wa.me`** hacia una mensajería local (Servientrega o Servi Flash, por confirmar). El sistema guarda la solicitud y su estado, incluida la cancelación | La API oficial de WhatsApp cobra por mensaje de plantilla entregado y exige cuenta empresarial verificada |
+| D-08 | **Notificaciones:** en la aplicación (obligatorio), correo electrónico, bot de Telegram (opcional) y botón "Avisar por WhatsApp" con enlace `wa.me` desde el panel del técnico. SMS y API de WhatsApp quedan descartados por costo | Se busca una solución gratuita |
+| D-09 | **Reseña:** solo después de entregar el equipo y una por reparación | Evita reseñas sin servicio real |
+| D-10 | **Tienda:** solo enlaces externos (sin compra en el sistema), organizados por marca | Alcance |
+| D-11 | **Chat por cliente** (una conversación por cliente, no por dispositivo). Primera versión con consulta periódica; WebSocket si hay tiempo | Simplicidad |
+| D-12 | **Diseño:** estilo austero blanco/carbón adaptado a Tailwind 3, fuente Inter, con colores de estado de bajo impacto | Ver `docs/design/README.md` |
+| D-13 | **Frontend primero con mocks** que respetan el contrato de la API | Permite avanzar sin esperar al backend |
+| D-14 | **Se incluyen todas las sugerencias:** aprobación de cotización, notificaciones, recuperación de contraseña, fotos de recepción, código de seguimiento, pagos/abonos, garantía y aviso de datos personales | Decisión del equipo |

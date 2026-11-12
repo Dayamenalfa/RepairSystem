@@ -1,436 +1,238 @@
 # RepairSystem — Estándares de Desarrollo Frontend
 
-> Documento normativo. Todo el código nuevo debe cumplir estas pautas antes de ser integrado.
-
-
-> **Pendiente de adaptar:** los ejemplos de dominio (drivers, vehicles, documents) vienen de iQFleet y se reemplazarán por entidades de RepairSystem (clientes, dispositivos, reparaciones).
+> Documento normativo. Todo el código nuevo debe cumplir estas pautas antes de integrarse. Adaptado de los estándares de iQFleet y del sistema de diseño de `docs/design/`.
 
 ---
 
-## 1. Stack tecnológico
+## 1. Stack y versiones
 
-| Herramienta | Versión | Propósito |
+Las versiones están fijadas por `package-lock.json`. **No se cambian versiones mayores sin aprobación del equipo.** Para confirmar lo instalado: `npm ls --depth=0 -w apps/web`.
+
+| Herramienta | Versión | Notas importantes |
 |---|---|---|
-| **Vite** | 5.x | Build tool y dev server |
-| **React** | 18.x | UI framework |
-| **TypeScript** | 5.x (strict) | Tipado estático |
-| **Tailwind CSS** | 3.x | Estilos utilitarios |
-| **React Router** | 6.x | Enrutamiento |
-| **TanStack Query** | 5.x | Caché y estado servidor |
-| **Axios** | 1.x | Cliente HTTP |
-| **React Hook Form + Zod** | — | Formularios y validación |
-| **Lucide React** | — | Iconografía |
+| Node.js | 24 (ver `.nvmrc`) | |
+| Vite | 5.x | `@vitejs/plugin-react` 4.x |
+| React | 18.x | No usar APIs exclusivas de React 19 |
+| TypeScript | 5.x (estricto) | No pasar a 6 ni 7: `typescript-eslint` no lo soporta |
+| Tailwind CSS | **3.x** | Configuración en `tailwind.config.ts`. **No** usar sintaxis de la versión 4 (`@theme`, `@import "tailwindcss"`) |
+| React Router | 6.x | Enrutado declarativo (`<Routes>`, `<Outlet>`, `<Navigate>`) |
+| TanStack Query | 5.x | Solo la forma de objeto: `useQuery({ queryKey, queryFn })`. `gcTime`, no `cacheTime` |
+| Axios | 1.x | Instancia única en `src/lib/http.ts` |
+| React Hook Form | 7.x | |
+| Zod | **4.x** | API de la versión 4 (no copiar ejemplos de la 3 sin revisar) |
+| @hookform/resolvers | 5.x | Compatible con Zod 4 |
+| Lucide React | la instalada | Verificar que el ícono exista en esa versión |
+
+**Dependencias adicionales pre-aprobadas** (instalar con `npm install -w apps/web`): `@fontsource-variable/inter` (fuente), `recharts@2` (gráficas), `date-fns` (fechas). **Cualquier otra requiere aprobación.**
+
+### Reglas de compatibilidad (no negociables)
+1. **Nunca** usar `npm audit fix --force` ni `--legacy-peer-deps`. Si hay un conflicto de dependencias (`ERESOLVE`), detenerse y consultar.
+2. Instalar siempre con `-w apps/web` desde la raíz del repositorio.
+3. No modificar `package.json` de la raíz ni `eslint.config.js` sin avisar.
+4. El calendario y los gráficos simples se construyen con componentes propios; no agregar librerías de calendario.
+5. Antes de cada commit deben pasar `npm run lint`, `npm run typecheck` y `npm run build`.
 
 ---
 
 ## 2. Estructura de carpetas
 
 ```
-src/
+apps/web/src/
 ├── components/
-│   ├── ui/           # Primitivos del design system (Button, Input, Card…)
-│   └── layout/       # Estructura de la aplicación (Sidebar, Header, AppLayout)
-├── pages/            # Una página = un archivo = una ruta
-├── hooks/            # Custom hooks reutilizables
-├── services/         # Funciones de llamada a API (una por entidad)
-├── types/            # Tipos TypeScript del dominio
-├── lib/              # Utilidades puras (http.ts, utils.ts)
-└── styles/           # globals.css (solo aquí se importa @tailwind)
+│   ├── ui/           # Primitivos del sistema de diseño (Button, Input, Card…), con index.ts
+│   ├── layout/       # AppShell, Sidebar, Header, Footer, PublicLayout
+│   └── <dominio>/    # Componentes de negocio: orders/, devices/, quotes/, chat/, calendar/…
+├── context/          # AuthContext (usuario y token)
+├── pages/            # Una página = un archivo = una ruta (…Page.tsx)
+├── hooks/            # Hooks de TanStack Query y utilitarios (useOrders.ts…)
+├── services/         # Llamadas a la API, una por entidad (ordersService.ts…)
+├── mocks/            # Datos de prueba y adaptador de Axios (ver sección 7)
+├── types/            # Tipos del dominio (alineados con docs/architecture/contrato-api.md)
+├── lib/              # http.ts, utils.ts (formateo de fechas, dinero…)
+└── styles/           # globals.css (solo aquí se importan las capas de Tailwind)
 ```
 
-### Reglas de organización
-- **Páginas** → `src/pages/<Entidad>Page.tsx` (ej. `DriversPage.tsx`)
-- **Componentes UI** → siempre en `src/components/ui/`, exportados desde `index.ts`
-- **Componentes de negocio** → subdirectorio propio: `src/components/drivers/DriverCard.tsx`
-- No crear `index.ts` barrel en páginas; importar directamente.
+Reglas: páginas en `src/pages/<Entidad>Page.tsx`; componentes de UI exportados desde `components/ui/index.ts`; no crear barriles `index.ts` en páginas.
 
 ---
 
-## 3. Design Tokens (paleta)
+## 3. Sistema de diseño
 
-Todos los colores se definen en `tailwind.config.ts`. **Nunca usar valores hex directos en clases.**
+Referencia: estilo austero de blanco y carbón. Todo se define en `tailwind.config.ts`; **nunca usar valores hex en las clases**.
 
-### Colores de marca
-```
-brand-700   → color principal de acciones
-brand-800   → hover de acciones primarias
-brand-900   → fondo del sidebar
-brand-50    → fondos de elementos brand light
-```
+### 3.1 Colores
 
-### Colores de superficie
-```
-surface-secondary  → fondo global de la app (#F8FAFC)
-surface            → fondo de cards y paneles (#FFF)
-surface-tertiary   → fondo de filas alternas, inputs deshabilitados
-```
+| Token (clase) | Valor | Uso |
+|---|---|---|
+| `canvas` | `#FFFFFF` | Fondo de página y cabecera |
+| `carbon` | `#262626` | Texto principal; franja oscura (menú lateral, footer) |
+| `fog` | `#F1F1F1` | Franja alterna, fondo de tarjetas y filas alternas |
+| `concrete` | `#BBBBBB` | **Solo** bordes y líneas divisorias (no como texto: contraste 1,9:1) |
+| `ash` | `#6B6B6B` | Texto secundario y de ayuda (5,3:1 sobre blanco) |
+| `status-success` / `-bg` | `#1F7A3D` / `#E8F3EC` | Reparado, aprobado, confirmado |
+| `status-warning` / `-bg` | `#8A5A00` / `#FBF1DC` | Pendiente, requiere acción, stock bajo |
+| `status-danger` / `-bg` | `#B3261E` / `#FBE9E7` | Cancelado, error, urgente, sin stock |
+| `status-info` / `-bg` | `#1F5F8B` / `#E6F0F7` | En diagnóstico o reparación, informativo |
 
-### Colores semánticos de estado
-```
-status-valid        → verde (VALID, ACTIVE, INCOME)
-status-valid-bg     → fondo verde claro
-status-warning      → ámbar (EXPIRING_SOON, UNDER_MAINTENANCE)
-status-warning-bg   → fondo ámbar claro
-status-danger       → rojo (EXPIRED, BLOCKED, EXPENSE)
-status-danger-bg    → fondo rojo claro
-status-inactive     → gris (INACTIVE, CANCELLED)
-status-info         → cian (info, categorías)
-```
+Los colores de estado **solo** se usan para estados y alertas, y **siempre con texto** (y opcionalmente ícono). Nunca el color como único indicador.
 
-### Tipografía
-```
-font-sans  → Inter (UI principal)
-font-mono  → JetBrains Mono (códigos, placas, referencias)
-```
+### 3.2 Forma, elevación y movimiento
+- Esquinas rectas (`rounded-none`). `rounded-full` solo para avatares y puntos de notificación.
+- Sin sombras (`shadow-*` no existe). La jerarquía se logra con `canvas` / `fog` / `carbon`, espacio y peso tipográfico.
+- Sin degradados ni colores decorativos.
+- Hover y foco sin color: subrayado o cambio de peso. El foco visible es un contorno monocromo (ya definido en `globals.css`).
+
+### 3.3 Tipografía (Inter)
+| Clase | Tamaño / peso | Uso |
+|---|---|---|
+| `text-display` (con `text-display-sm` en móvil) | 60px / 300 (40px en móvil) | **Un** título principal por página pública. Nunca debajo de 40px |
+| `text-heading` | 28px / 700 | Títulos de sección y de página en paneles |
+| `text-body` | 18px / 400, interlineado 1,63 | Texto largo |
+| `text-body-sm` | 16px / 400, interlineado 1,6 | Texto de interfaz (por defecto) |
+| `font-bold` (700) | | Etiquetas y énfasis |
+| `font-mono` | | Códigos de seguimiento, seriales |
+
+### 3.4 Espaciado y layout
+Escala de 4px de Tailwind (`p-1`=4px, `p-2`=8, `p-3`=12, `p-4`=16, `p-5`=20, `p-6`=24, `p-10`=40). Extras: `section` (56px, separación entre secciones) y `hero` (100px). Ancho máximo de contenido: `max-w-page` (1200px). Relleno de tarjetas: `p-6`.
+
+### 3.5 Aplicación por tipo de página
+- **Páginas públicas** (inicio, login, registro, tienda, cotización): estilo de la referencia: columna centrada, título grande en peso ligero, mucho espacio, franja `carbon` al pie.
+- **Paneles** (cliente y técnico): menú lateral `carbon` con texto `canvas`, contenido sobre `canvas`/`fog`, tablas densas, gráficas en tonos `carbon`/`ash`/`concrete` más colores de estado cuando representen estados.
 
 ---
 
-## 4. Componentes UI (Design System)
+## 4. Componentes UI
 
-### 4.1 Button
+Todos en `src/components/ui/`, exportados desde `index.ts`. Textos en español.
 
-```tsx
-import { Button } from '@/components/ui'
+| Componente | Props principales | Notas |
+|---|---|---|
+| `Button` | `variant` (`primary`, `secondary`, `ghost`, `danger`, `outline`), `size` (`sm`, `md`, `lg`), `icon`, `iconPosition`, `loading` | `primary` = fondo `carbon` y texto `canvas`. Sin color de CTA |
+| `Input`, `Select`, `Textarea` | `label` (obligatorio), `error`, `hint`, `required` | El error se pasa como texto |
+| `Card` (`Card.Header`), `StatCard` | `noPadding`; `label`, `value`, `icon`, `variant` | `StatCard` para indicadores |
+| `Badge` | `variant` (`neutral`, `success`, `warning`, `danger`, `info`), `dot` | Genérico |
+| `OrderStatusBadge`, `PriorityBadge`, `QuoteStatusBadge`, `DeliveryStatusBadge`, `StockBadge` | `status` | **Usar siempre estos** para entidades del dominio (mapa en 4.1) |
+| `Table` (`Head`, `Body`, `Row`, `Th`, `Td`, `Skeleton`, `Empty`) | | Toda tabla maneja carga, vacío y datos |
+| `Modal`, `ConfirmModal` | `open`, `onClose`, `title`, `size`, `footer` | Basado en `<dialog>` nativo |
+| `Alert` | `variant`, `title`, `onClose` | |
+| `Tabs` | `items`, `value`, `onChange` | |
+| `EmptyState`, `Skeleton`, `Spinner` | | Estados de carga y vacío |
+| `Rating` | `value`, `onChange?`, `readOnly` | 1 a 5 estrellas con texto accesible |
+| `Timeline` | `steps` | Línea de tiempo de estados de una orden |
+| `FileUpload` | `accept`, `maxSizeMb`, `onChange`, `error` | Certificado y fotos |
+| `Toast` (opcional) | | Confirmaciones breves |
 
-// Variantes disponibles
-<Button variant="primary">Guardar</Button>
-<Button variant="secondary">Cancelar</Button>
-<Button variant="ghost">Ver detalle</Button>
-<Button variant="danger">Eliminar</Button>
-<Button variant="outline">Exportar</Button>
+### 4.1 Mapa de estados a variantes
 
-// Tamaños
-<Button size="sm" />   // h-8, text-xs
-<Button size="md" />   // h-9, text-sm  ← default
-<Button size="lg" />   // h-11, text-base
-
-// Con ícono
-<Button icon={<Plus size={15} />}>Nuevo</Button>
-<Button icon={<LogIn size={15} />} iconPosition="right">Ingresar</Button>
-
-// Estado de carga
-<Button loading={isSaving}>Guardando…</Button>
-```
-
-**Regla:** El texto de los botones primarios de CTA siempre va en español. No usar "Submit" ni "Save".
-
-### 4.2 Input / Select / Textarea
-
-```tsx
-import { Input, Select, Textarea } from '@/components/ui'
-
-<Input
-  label="Nombre"
-  name="firstName"
-  required
-  error={errors.firstName?.message}
-  hint="Tal como aparece en la cédula"
-/>
-
-<Select
-  label="Categoría"
-  options={[{ value: 'B3', label: 'B3 — Bus' }]}
-  placeholder="Selecciona una categoría"
-/>
-
-<Textarea label="Notas" hint="Opcional" />
-```
-
-**Regla:** Siempre proveer `label`. Los campos requeridos deben tener `required` para mostrar el asterisco visual. Los errores se pasan como string a `error`.
-
-### 4.3 Card
-
-```tsx
-import { Card, StatCard } from '@/components/ui'
-
-// Card básica
-<Card>
-  <Card.Header title="Vehículos" subtitle="Resumen de flota" action={<Button>Ver todos</Button>} />
-  {/* contenido */}
-</Card>
-
-// Card sin padding (para tablas)
-<Card noPadding>
-  <Table>…</Table>
-</Card>
-
-// Stat card para dashboards
-<StatCard
-  label="Documentos vencidos"
-  value={7}
-  icon={<AlertTriangle size={20} />}
-  variant="danger"
-/>
-```
-
-### 4.4 Badge
-
-```tsx
-import {
-  Badge,
-  DocumentStatusBadge,
-  DriverStatusBadge,
-  VehicleStatusBadge,
-  MovementTypeBadge,
-} from '@/components/ui'
-
-// Badge genérico
-<Badge variant="info">B3</Badge>
-<Badge variant="warning" dot>Por vencer</Badge>
-
-// Badges de dominio (usar siempre estos para entidades conocidas)
-<DocumentStatusBadge status={doc.status} />
-<DriverStatusBadge status={driver.status} />
-<VehicleStatusBadge status={vehicle.status} />
-<MovementTypeBadge type={movement.movementType} />
-```
-
-**Regla:** Para entidades del dominio usar siempre los badges específicos, no el genérico. Garantiza consistencia de color y label.
-
-### 4.5 Table
-
-```tsx
-import { Table } from '@/components/ui'
-
-<Table>
-  <Table.Head>
-    <tr>
-      <Table.Th>Nombre</Table.Th>
-      <Table.Th>Estado</Table.Th>
-    </tr>
-  </Table.Head>
-  <Table.Body>
-    {isLoading ? (
-      <Table.Skeleton cols={2} rows={5} />
-    ) : data.length === 0 ? (
-      <Table.Empty title="Sin registros" description="..." />
-    ) : (
-      data.map(row => (
-        <Table.Row key={row.id} onClick={() => navigate(`/${row.id}`)}>
-          <Table.Td>{row.name}</Table.Td>
-          <Table.Td><DriverStatusBadge status={row.status} /></Table.Td>
-        </Table.Row>
-      ))
-    )}
-  </Table.Body>
-</Table>
-```
-
-**Regla:** Toda tabla debe manejar los tres estados: loading (usar `Table.Skeleton`), vacío (`Table.Empty`) y datos.
-
-### 4.6 Alert / Modal
-
-```tsx
-import { Alert, Modal, ConfirmModal } from '@/components/ui'
-
-// Alerta inline
-<Alert variant="warning" title="Atención" onClose={() => setOpen(false)}>
-  Este documento vence en 5 días.
-</Alert>
-
-// Modal
-<Modal open={isOpen} onClose={() => setOpen(false)} title="Nuevo conductor" size="lg"
-  footer={
-    <>
-      <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
-      <Button onClick={handleSave} loading={isSaving}>Guardar</Button>
-    </>
-  }
->
-  {/* formulario */}
-</Modal>
-
-// Confirmación destructiva
-<ConfirmModal
-  open={isOpen}
-  onClose={() => setOpen(false)}
-  onConfirm={handleDelete}
-  title="Inactivar conductor"
-  message="¿Estás seguro? Esta acción desactivará al conductor."
-  confirmLabel="Inactivar"
-  confirmVariant="danger"
-/>
-```
+| Entidad | Estado → variante |
+|---|---|
+| Orden | `RECIBIDO` neutral · `EN_DIAGNOSTICO` info · `ESPERANDO_APROBACION` warning · `EN_REPARACION` info · `REPARADO` success · `ENTREGADO` success · `CANCELADO` danger |
+| Prioridad | `URGENTE` danger · `ALTA` warning · `NORMAL` neutral · `BAJA` neutral |
+| Cotización | `PENDIENTE_REVISION` warning · `COTIZADA` info · `APROBADA` success · `RECHAZADA` danger · `VENCIDA` neutral |
+| Domicilio | `PENDIENTE` warning · `CONFIRMADA` info · `RECOGIDA`/`ENTREGADA` success · `CANCELADA` danger |
+| Stock | Sobre el mínimo neutral · `≤ mínimo` warning · `0` danger |
+| Técnico (verificación) | `PENDIENTE` warning · `APROBADO` success · `RECHAZADO` danger |
 
 ---
 
 ## 5. Convenciones de código
 
-### Nombrado
 | Elemento | Convención | Ejemplo |
 |---|---|---|
-| Componentes | PascalCase | `DriverCard`, `DocumentStatusBadge` |
-| Hooks | camelCase con `use` | `useDrivers`, `useDocumentAlerts` |
-| Servicios | camelCase con entidad | `driversService`, `documentsService` |
-| Tipos/interfaces | PascalCase | `Driver`, `CreateDocumentCommand` |
-| Archivos de componentes | PascalCase.tsx | `Button.tsx` |
-| Archivos de hooks/utils | camelCase.ts | `useDrivers.ts`, `utils.ts` |
-| Páginas | PascalCase + Page | `DriversPage.tsx` |
+| Componentes | PascalCase | `OrderCard` |
+| Hooks | `use` + camelCase | `useOrders` |
+| Servicios | entidad + `Service` | `ordersService` |
+| Tipos | PascalCase | `Orden`, `Cotizacion` |
+| Archivos de componentes/páginas | PascalCase.tsx | `OrdersPage.tsx` |
+| Archivos de hooks/utilidades | camelCase.ts | `useOrders.ts` |
 
-### Componentes funcionales
-```tsx
-// ✅ Correcto — arrow function con tipo explícito de props
-interface DriverCardProps {
-  driver: Driver
-  onEdit?: () => void
-}
+Los **nombres de tipos y campos siguen el contrato de la API** (en español: `Orden`, `fechaEntregaEstimada`), no se traducen ni se renombran.
 
-export function DriverCard({ driver, onEdit }: DriverCardProps) {
-  return (…)
-}
+Componentes funcionales con props tipadas explícitamente y `export function Nombre`. Sin `export default` anónimo ni `React.FC`.
 
-// ❌ Evitar — default export sin nombre, React.FC
-export default (props: any) => (…)
-```
+Orden de importaciones: 1) React; 2) librerías externas; 3) componentes internos (`@/components/...`); 4) hooks propios; 5) servicios y utilidades; 6) tipos (`import type`).
 
-### Importaciones — orden obligatorio
-```tsx
-// 1. React / hooks de React
-import { useState, useEffect } from 'react'
-
-// 2. Librerías externas (router, query, etc.)
-import { useNavigate } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
-
-// 3. Componentes internos
-import { Button, Card } from '@/components/ui'
-import { Page } from '@/components/layout'
-
-// 4. Hooks propios
-import { useDrivers } from '@/hooks/useDrivers'
-
-// 5. Servicios y utilidades
-import { driversService } from '@/services/driversService'
-import { formatDate } from '@/lib/utils'
-
-// 6. Tipos
-import type { Driver } from '@/types'
-```
+Prettier: sin punto y coma, comillas simples, coma final, 100 columnas. Se aplica solo al hacer commit.
 
 ---
 
-## 6. Data fetching con TanStack Query
+## 6. Datos del servidor con TanStack Query
 
 ```tsx
-// services/driversService.ts
+// services/ordersService.ts
 import { http } from '@/lib/http'
-import type { Driver } from '@/types'
+import type { Orden, Page } from '@/types'
 
-export const driversService = {
-  getAll: (params?: Record<string, string>) =>
-    http.get<Driver[]>('/drivers', { params }).then(r => r.data),
-
-  getById: (id: string) =>
-    http.get<Driver>(`/drivers/${id}`).then(r => r.data),
-
-  create: (body: CreateDriverDto) =>
-    http.post<void>('/drivers', body),
-
-  updateStatus: (id: string, status: DriverStatus) =>
-    http.patch<void>(`/drivers/${id}/status`, { status }),
+export const ordersService = {
+  getAll: (params?: Record<string, string | number>) =>
+    http.get<Page<Orden>>('/ordenes', { params }).then((r) => r.data),
+  getById: (id: number) => http.get<Orden>(`/ordenes/${id}`).then((r) => r.data),
 }
 
-// hooks/useDrivers.ts
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { driversService } from '@/services/driversService'
+// hooks/useOrders.ts
+import { useQuery } from '@tanstack/react-query'
+import { ordersService } from '@/services/ordersService'
 
-export function useDrivers() {
-  return useQuery({
-    queryKey: ['drivers'],
-    queryFn: () => driversService.getAll(),
-  })
-}
-
-export function useCreateDriver() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: driversService.create,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['drivers'] }),
-  })
+export function useOrders(filters?: Record<string, string | number>) {
+  return useQuery({ queryKey: ['orders', filters], queryFn: () => ordersService.getAll(filters) })
 }
 ```
 
-**Reglas:**
-- `queryKey` siempre como array: `['drivers']`, `['drivers', id]`, `['drivers', filters]`
-- Servicios devuelven el dato directamente (`.then(r => r.data)`)
-- `useMutation` siempre invalida el queryKey padre en `onSuccess`
-- No usar `useEffect` + `fetch` para datos del servidor; usar siempre Query
+Reglas: `queryKey` siempre arreglo (`['orders']`, `['orders', id]`); los servicios devuelven `r.data`; toda mutación invalida el `queryKey` padre en `onSuccess`; no usar `useEffect` + `fetch` para datos del servidor; no llamar a Axios desde componentes.
 
 ---
 
-## 7. Formularios con React Hook Form + Zod
+## 7. Datos de prueba (mocks)
+
+El frontend se desarrolla **antes** que el backend. `src/lib/http.ts` usa un adaptador de Axios que responde con datos de prueba cuando `VITE_USE_MOCKS` no es `'false'`. Al conectar el backend se define `VITE_USE_MOCKS=false` y **no cambia ninguna pantalla**.
+
+- Los mocks viven en `src/mocks/` (`db.ts` con datos en memoria, `handlers/` por módulo, `mockAdapter.ts`).
+- Deben respetar **exactamente** el contrato: rutas, métodos, paginación, formato de error, códigos de estado y roles.
+- Simulan latencia (300–600 ms) y algún error ocasional para probar estados de carga y error.
+- Datos realistas en español de Colombia (nombres, direcciones de Valledupar, precios en COP).
+
+---
+
+## 8. Formularios (React Hook Form + Zod 4)
 
 ```tsx
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
-
 const schema = z.object({
-  firstName: z.string().min(2, 'Mínimo 2 caracteres'),
-  licenseCategory: z.enum(['A1','A2','B1','B2','B3','C1','C2','C3']),
-  licenseExpiry: z.string().min(1, 'Fecha requerida'),
+  email: z.email('Correo no válido'),
+  password: z.string().min(8, 'Mínimo 8 caracteres'),
 })
-
 type FormData = z.infer<typeof schema>
 
-function CreateDriverForm() {
-  const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
-    resolver: zodResolver(schema),
-  })
-
-  const onSubmit = (data: FormData) => { /* llamar servicio */ }
-
-  return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-      <Input label="Nombre" error={errors.firstName?.message} {...register('firstName')} />
-      <Button type="submit">Guardar</Button>
-    </form>
-  )
-}
+const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
+  resolver: zodResolver(schema),
+})
 ```
 
-**Regla:** Todo formulario de creación/edición debe usar Zod schema. Los mensajes de error van en español.
+Todo formulario usa un esquema Zod. Mensajes de error en español. Se muestran bajo cada campo con `error`.
 
 ---
 
-## 8. Enrutamiento
+## 9. Enrutamiento por rol
 
-```
-/login           → LoginPage (sin layout)
-/dashboard       → DashboardPage
-/drivers         → DriversPage (lista)
-/drivers/:id     → DriverDetailPage (detalle)
-/vehicles        → VehiclesPage
-/vehicles/:id    → VehicleDetailPage
-/documents       → DocumentsPage
-/finances        → FinancesPage
-/settings        → SettingsPage
-```
+| Área | Rutas | Rol |
+|---|---|---|
+| Públicas | `/`, `/login`, `/registro`, `/registro-tecnico`, `/recuperar-password`, `/seguimiento/:codigo`, `/privacidad` | Todos |
+| Cliente | `/cliente/inicio`, `/cliente/reparaciones`, `/cliente/reparaciones/:id`, `/cliente/dispositivos`, `/cliente/cotizar`, `/cliente/domicilio`, `/cliente/tienda`, `/cliente/chat`, `/cliente/notificaciones`, `/cliente/perfil` | `CLIENTE` |
+| Técnico | `/taller/inicio`, `/taller/reparaciones`, `/taller/reparaciones/:id`, `/taller/calendario`, `/taller/chat`, `/taller/noticias`, `/taller/materiales`, `/taller/servicios`, `/taller/domicilios`, `/taller/estadisticas`, `/taller/resenas`, `/taller/notificaciones`, `/taller/configuracion` | `TECNICO` |
+| Admin | `/admin/tecnicos` | `ADMIN` |
 
-- Las rutas de detalle van en la misma carpeta de páginas: `DriverDetailPage.tsx`
-- No usar rutas anidadas para modales; usar estado local + componente `Modal`
+Un componente `RequireRole` protege cada área y redirige a `/login` (sin sesión) o a la página de inicio del rol (rol incorrecto). Tras el login, `CLIENTE` va a `/cliente/inicio`, `TECNICO` a `/taller/inicio` y `ADMIN` a `/admin/tecnicos`. Los modales usan estado local, no rutas anidadas.
 
 ---
 
-## 9. Accesibilidad mínima requerida
+## 10. Accesibilidad mínima
 
-- Todo botón sin texto visible debe tener `aria-label`
-- Imágenes decorativas → `alt=""`; imágenes informativas → alt descriptivo
-- Tablas de datos → `<caption>` o `aria-label` en `<table>`
-- Los modales usan `<dialog>` nativo (ya implementado en `Modal.tsx`)
-- El foco debe quedar atrapado dentro del modal mientras está abierto (el dialog nativo lo hace)
-- El sistema de colores cumple contraste WCAG AA mínimo
-
----
-
-## 10. Guía rápida para agregar una nueva sección
-
-1. Crear `src/pages/<Entidad>Page.tsx` con `<Page title="…">`
-2. Crear `src/services/<entidad>Service.ts` con las llamadas a la API
-3. Crear `src/hooks/use<Entidad>.ts` con los hooks de Query
-4. Añadir la ruta en `App.tsx`
-5. Añadir el ítem en `navItems` de `Sidebar.tsx`
-6. Si hay componentes de negocio complejos → `src/components/<entidad>/`
+- Botón sin texto visible: `aria-label`.
+- Imágenes decorativas `alt=""`; informativas con `alt` descriptivo.
+- Tablas con `<caption>` o `aria-label`.
+- Formularios: todo campo con `label`; errores asociados al campo.
+- Modales con `<dialog>` nativo (captura el foco).
+- Contraste AA; el estado nunca solo por color; foco siempre visible.
+- Respetar `prefers-reduced-motion`.
 
 ---
 
@@ -439,10 +241,25 @@ function CreateDriverForm() {
 | Evitar | Usar en cambio |
 |---|---|
 | `useEffect` + `fetch` para datos | TanStack Query |
-| Colores hex directos (`#1E40AF`) | Tokens de Tailwind (`text-brand-700`) |
-| `any` en TypeScript | Tipos del dominio o `unknown` |
-| Comentarios que explican qué hace el código | Nombres descriptivos |
-| `console.log` en producción | Eliminar o usar logger |
-| Traducción de strings al inglés en UI | Todo el UI en español (Colombia) |
-| `export default` anónimo | `export function NombreClaro` |
-| Lógica de negocio en componentes de UI | Hooks o servicios |
+| Hex directo (`#262626`) o clases fuera de los tokens (`text-slate-900`, `shadow-md`, `rounded-lg`) | Tokens (`text-carbon`, sin sombra, `rounded-none`) |
+| Sintaxis de Tailwind 4 | Tailwind 3 con `tailwind.config.ts` |
+| `any` | Tipos del dominio o `unknown` |
+| `npm audit fix --force`, `--legacy-peer-deps` | Consultar al equipo |
+| Instalar librerías sin aprobación | Usar las pre-aprobadas |
+| Inventar rutas de la API | Seguir `docs/architecture/contrato-api.md` |
+| Textos de la interfaz en inglés | Todo en español (Colombia) |
+| Lógica de negocio en componentes | Hooks y servicios |
+| `console.log` | Quitar o usar `console.warn`/`console.error` |
+| Logo, nombre o fuente de otra marca | Marca propia de RepairSystem |
+
+---
+
+## 12. Agregar una nueva sección
+
+1. `src/types/`: agregar los tipos del contrato.
+2. `src/services/<entidad>Service.ts` y su handler en `src/mocks/handlers/`.
+3. `src/hooks/use<Entidad>.ts`.
+4. `src/pages/<Entidad>Page.tsx` con `<Page title="…">` y estados de carga, vacío y error.
+5. Agregar la ruta (con su rol) en el enrutador y el ítem en el menú lateral.
+6. Componentes de negocio complejos en `src/components/<entidad>/`.
+7. `npm run lint && npm run typecheck && npm run build`, y abrir el Pull Request.
