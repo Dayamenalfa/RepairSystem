@@ -1,0 +1,80 @@
+package com.repairsystem.api.security;
+
+import com.repairsystem.api.repository.UsuarioRepository;
+import java.io.IOException;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
+@Configuration
+public class SecurityConfig {
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+    /** Evita que Spring cree un usuario y una contraseña de ejemplo: la autenticación es solo por JWT. */
+    @Bean
+    public UserDetailsService userDetailsService() {
+        return username -> {
+            throw new UsernameNotFoundException(username);
+        };
+    }
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http, JwtService jwtService, UsuarioRepository usuarios) throws Exception {
+        http
+                .csrf(csrf -> csrf.disable())
+                .cors(Customizer.withDefaults())
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/error", "/api/health").permitAll()
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/auth/login",
+                                "/api/auth/registro-cliente",
+                                "/api/auth/registro-tecnico",
+                                "/api/auth/recuperar-password",
+                                "/api/auth/verificar-codigo",
+                                "/api/auth/restablecer-password").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/seguimiento/**").permitAll()
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .anyRequest().authenticated())
+                .exceptionHandling(e -> e
+                        .authenticationEntryPoint((request, response, ex) -> escribirError(
+                                response, HttpStatus.UNAUTHORIZED, "Debes iniciar sesión", request.getRequestURI()))
+                        .accessDeniedHandler((request, response, ex) -> escribirError(
+                                response, HttpStatus.FORBIDDEN, "No tienes permisos para esta acción",
+                                request.getRequestURI())))
+                .addFilterBefore(new JwtAuthenticationFilter(jwtService, usuarios),
+                        UsernamePasswordAuthenticationFilter.class);
+        return http.build();
+    }
+
+    /** Respuesta de error con el mismo formato JSON que el resto de la API. */
+    private static void escribirError(
+            jakarta.servlet.http.HttpServletResponse response, HttpStatus status, String mensaje, String path)
+            throws IOException {
+        response.setStatus(status.value());
+        response.setCharacterEncoding("UTF-8");
+        response.setContentType("application/json;charset=UTF-8");
+        String json = "{\"status\":" + status.value()
+                + ",\"error\":\"" + status.getReasonPhrase() + "\""
+                + ",\"message\":\"" + mensaje + "\""
+                + ",\"details\":[]"
+                + ",\"timestamp\":\"" + java.time.Instant.now() + "\""
+                + ",\"path\":\"" + path.replace("\\", "\\\\").replace("\"", "\\\"") + "\"}";
+        response.getWriter().write(json);
+    }
+}

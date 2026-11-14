@@ -18,3 +18,7 @@ Decisiones tomadas por el equipo. Si una decisión cambia, se agrega una fila nu
 | D-12 | **Diseño:** estilo austero blanco/carbón adaptado a Tailwind 3, fuente Inter, con colores de estado de bajo impacto | Ver `docs/design/README.md` |
 | D-13 | **Frontend primero con mocks** que respetan el contrato de la API | Permite avanzar sin esperar al backend |
 | D-14 | **Se incluyen todas las sugerencias:** aprobación de cotización, notificaciones, recuperación de contraseña, fotos de recepción, código de seguimiento, pagos/abonos, garantía y aviso de datos personales | Decisión del equipo |
+| D-15 | **Backend por capas simples:** `presentation → service → repository → domain`, más `security` y `config`. Sin CQRS ni Mediator | La arquitectura de iQFleet es más compleja de lo que el plazo de 2,5 semanas permite. Ver `standards/BACKEND_STANDARDS.md` |
+| D-16 | **Autenticación con JWT (HS256)**, sesión sin estado, rol dentro del token y comprobación de cuenta activa en cada petición | Requisito de RF-001; permite desactivar usuarios con efecto inmediato |
+| D-17 | **El esquema lo crean migraciones de Flyway** (V1 a V3 ya cubren las 25 tablas); Hibernate solo valida. No se edita una migración fusionada | Todo el equipo y el despliegue obtienen exactamente la misma base de datos |
+| D-18 | **Certificados de técnicos guardados en disco** (`uploads/`) en desarrollo; en producción se usará almacenamiento externo (por definir) | El disco de los servicios gratuitos se borra al reiniciar |

@@ -1,0 +1,15 @@
+package com.repairsystem.api.repository;
+
+import com.repairsystem.api.domain.Tecnico;
+import com.repairsystem.api.domain.Verificacion;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface TecnicoRepository extends JpaRepository<Tecnico, Long> {
+
+    boolean existsByDocumento(String documento);
+
+    Page<Tecnico> findByVerificacion(Verificacion verificacion, Pageable pageable);
+
+}
