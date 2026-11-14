@@ -23,6 +23,20 @@ jobs:
 
   api:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: repairsystem
+          POSTGRES_USER: repair
+          POSTGRES_PASSWORD: repair
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U repair -d repairsystem"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     defaults:
       run:
         working-directory: apps/api

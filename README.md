@@ -44,7 +44,9 @@ cd apps/api
 npm run dev:web
 ```
 
-Base de datos (cuando la necesitemos): `npm run db:up` / `npm run db:down`.
+**Antes de arrancar la API** hay que encender la base de datos (Docker Desktop abierto): `npm run db:up`. Para apagarla: `npm run db:down`. Detalles en [docs/standards/BACKEND_STANDARDS.md](docs/standards/BACKEND_STANDARDS.md).
+
+Usuarios de prueba en desarrollo: `admin@demo.com`, `cliente@demo.com` y `tecnico@demo.com` (contraseña `Demo1234`).
 
 ## Comandos útiles
 
@@ -54,7 +56,7 @@ Base de datos (cuando la necesitemos): `npm run db:up` / `npm run db:down`.
 | `npm run format`               | Da formato automático al frontend       |
 | `npm run typecheck`            | Revisa los tipos de TypeScript          |
 | `npm run build`                | Compila el frontend                     |
-| `cd apps/api && ./mvnw test`   | Corre las pruebas de la API             |
+| `cd apps/api && ./mvnw test`   | Pruebas de la API (requiere `npm run db:up`) |
 | `cd apps/api && ./mvnw verify` | Compila y prueba la API                 |
 
 ## Flujo de trabajo

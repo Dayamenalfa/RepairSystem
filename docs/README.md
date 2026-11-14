@@ -45,7 +45,7 @@
 |-----------|--------|
 | [Git y flujo de trabajo](standards/GIT.md) | Listo |
 | [Estándares de frontend](standards/FRONTEND_STANDARDS.md) | Listo |
-| `standards/BACKEND_STANDARDS.md` | Pendiente |
+| [Estándares del backend](standards/BACKEND_STANDARDS.md) | Listo |
 
 ### 6. Diseño
 | Documento | Estado |
@@ -57,3 +57,4 @@
 |-----------|--------|
 | [Contexto del frontend para IA de desarrollo](ai/CONTEXTO_FRONTEND.md) | Listo |
 | [Prompt con puntos de revisión](ai/PROMPT_IA.md) | Listo |
+| [Guía para usar DeepSeek](ai/GUIA_DEEPSEEK.md) | Listo |

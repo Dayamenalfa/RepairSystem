@@ -1,0 +1,156 @@
+# RepairSystem — Estándares del Backend
+
+> Documento normativo del backend (Spring Boot, Java 25, Maven, PostgreSQL).
+
+## 1. Estructura de paquetes (`apps/api/src/main/java/com/repairsystem/api`)
+
+```
+presentation/        Controladores REST, DTOs (records) y manejo de errores
+  ├── config/        Configuración web (CORS)
+  ├── dto/           Peticiones y respuestas. Nombres de campos = contrato de la API
+  └── error/         ApiException y GlobalExceptionHandler (formato único de error)
+service/             Lógica de negocio y transacciones (@Transactional)
+repository/          Interfaces Spring Data JPA
+domain/              Entidades JPA y enumeraciones
+security/            JWT, filtro de autenticación y reglas de acceso por rol
+config/              Carga de datos iniciales (DataSeeder)
+```
+
+Regla de dependencia: `presentation → service → repository → domain`. Un controlador nunca usa un repositorio directamente ni contiene lógica de negocio. (Se simplifica la arquitectura de iQFleet —sin CQRS ni Mediator— por el plazo del proyecto: decisión D-15.)
+
+## 2. Base de datos y migraciones
+
+- PostgreSQL 17 en local con `npm run db:up` (Docker). Los datos de conexión de desarrollo están en `application-dev.properties` y coinciden con `.env.example`.
+- El esquema **lo crea Flyway** con los archivos `src/main/resources/db/migration/V<n>__descripcion.sql`. Hibernate solo **valida** que las entidades coincidan (`ddl-auto=validate`).
+- **Nunca se edita una migración ya fusionada en `develop`.** Un cambio nuevo es un archivo nuevo (`V4__...sql`).
+- Si dos personas crean la misma versión a la vez, la segunda renumera su archivo antes de fusionar.
+- Si `modelo-datos.md` y el SQL difieren, **manda el SQL** (y se corrige el documento).
+- Para reiniciar tu base local desde cero: `docker compose down -v` y luego `npm run db:up`.
+
+| Migración | Contenido |
+|---|---|
+| `V1` | usuarios, clientes, técnicos, certificados, configuración del taller, códigos de recuperación |
+| `V2` | dispositivos, proveedores, materiales, servicios, cotizaciones, órdenes, fotos, compras, pagos |
+| `V3` | domicilios, chat, noticias, tienda, reseñas, notificaciones |
+
+## 3. Autenticación y roles
+
+- Sesión **sin estado** con JWT (HS256, librería jjwt). El token incluye `sub` (correo), `userId` y `rol`, y dura `app.jwt.expiration-minutes` (por defecto 480 = 8 h).
+- Contraseñas con BCrypt. Mínimo 8 caracteres, una mayúscula y un número (máx. 64).
+- Cinco intentos fallidos bloquean la cuenta 30 minutos.
+- En **cada petición** el filtro confirma que la cuenta siga `ACTIVO`; si el administrador desactiva a alguien, su token deja de servir.
+- Reglas de acceso en `SecurityConfig`: rutas públicas (login, registros, recuperación, seguimiento), `/api/admin/**` solo `ADMIN`, todo lo demás requiere token. Para limitar por rol una ruta nueva se agrega una línea `requestMatchers(...).hasRole("TECNICO")` antes de `anyRequest()`.
+- Un técnico queda `PENDIENTE` hasta que un administrador aprueba su certificado; mientras tanto no puede iniciar sesión.
+- El usuario autenticado llega al controlador con `@AuthenticationPrincipal AuthenticatedUser usuario` (`id`, `email`, `rol`).
+
+### Usuarios de prueba (solo perfil `dev`)
+
+| Correo | Contraseña | Rol |
+|---|---|---|
+| `admin@demo.com` | `Demo1234` | ADMIN |
+| `cliente@demo.com` | `Demo1234` | CLIENTE |
+| `tecnico@demo.com` | `Demo1234` | TECNICO (aprobado) |
+
+En producción el administrador sale de las variables `ADMIN_EMAIL` y `ADMIN_PASSWORD`.
+
+## 4. Configuración por perfiles
+
+| Archivo | Uso |
+|---|---|
+| `application.properties` | Valores comunes. Perfil por defecto: `dev` |
+| `application-dev.properties` | Desarrollo local (base de datos Docker, secreto JWT de prueba, usuarios de prueba) |
+| `application-prod.properties` | Producción: todo por variables de entorno |
+
+Variables de producción: `SPRING_PROFILES_ACTIVE=prod`, `DATABASE_URL` (formato JDBC: `jdbc:postgresql://host:5432/base`), `DATABASE_USER`, `DATABASE_PASSWORD`, `JWT_SECRET` (mínimo 32 caracteres, aleatorio), `CORS_ORIGIN` (URL del frontend), `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `STORAGE_DIR`.
+
+**Nunca** se sube un secreto real al repositorio.
+
+## 5. Dependencias de Maven que agrega esta base
+
+Dentro de `<dependencies>` de `apps/api/pom.xml`, junto a las que ya existen:
+
+```xml
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-security</artifactId>
+</dependency>
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-data-jpa</artifactId>
+</dependency>
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-flyway</artifactId>
+</dependency>
+<dependency>
+    <groupId>org.flywaydb</groupId>
+    <artifactId>flyway-database-postgresql</artifactId>
+</dependency>
+<dependency>
+    <groupId>org.postgresql</groupId>
+    <artifactId>postgresql</artifactId>
+    <scope>runtime</scope>
+</dependency>
+<dependency>
+    <groupId>io.jsonwebtoken</groupId>
+    <artifactId>jjwt-api</artifactId>
+    <version>0.13.0</version>
+</dependency>
+<dependency>
+    <groupId>io.jsonwebtoken</groupId>
+    <artifactId>jjwt-impl</artifactId>
+    <version>0.13.0</version>
+    <scope>runtime</scope>
+</dependency>
+<dependency>
+    <groupId>io.jsonwebtoken</groupId>
+    <artifactId>jjwt-jackson</artifactId>
+    <version>0.13.0</version>
+    <scope>runtime</scope>
+</dependency>
+```
+
+## 6. Pruebas
+
+- `./mvnw test` corre las pruebas unitarias (JWT, validaciones) y `ApiApplicationTests`, que arranca toda la aplicación y por eso **necesita la base de datos encendida** (`npm run db:up`). En GitHub Actions se levanta un PostgreSQL de servicio.
+- Cada clase de `service/` debe tener pruebas. Las pruebas unitarias no deben depender de la base de datos.
+
+## 7. Cómo probar la API a mano (Git Bash, con la API corriendo)
+
+```bash
+# 1. Iniciar sesión como administrador
+curl -s -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@demo.com","password":"Demo1234"}'
+
+# 2. Copiar el valor de "token" y guardarlo
+TOKEN="pega-aqui-el-token"
+
+# 3. Ver el perfil
+curl -s http://localhost:8080/api/auth/me -H "Authorization: Bearer $TOKEN"
+
+# 4. Registrar un técnico con certificado (cualquier PDF real)
+curl -s -X POST http://localhost:8080/api/auth/registro-tecnico \
+  -F nombres=Luis -F apellidos=Mora -F documento=1065123456 -F email=luis@correo.com \
+  -F telefono=3001112233 -F nombreTaller="Taller Luis" -F password=Clave1234 \
+  -F aceptaTratamientoDatos=true -F certificado=@certificado.pdf
+
+# 5. Listar técnicos pendientes y aprobar uno (cambia el 3 por el id que salga)
+curl -s "http://localhost:8080/api/admin/tecnicos?verificacion=PENDIENTE" -H "Authorization: Bearer $TOKEN"
+curl -s -X PATCH http://localhost:8080/api/admin/tecnicos/3/verificacion \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"decision":"APROBADO"}'
+```
+
+## 8. Agregar un módulo nuevo
+
+1. Revisar el contrato (`docs/architecture/contrato-api.md`) y la tabla ya creada en las migraciones.
+2. Entidad en `domain/`, repositorio en `repository/`, lógica en `service/`, DTOs y controlador en `presentation/`.
+3. Regla de acceso por rol en `SecurityConfig`.
+4. Errores con `ApiException` (el formato lo da `GlobalExceptionHandler`).
+5. Pruebas, y si cambia el esquema, una migración nueva.
+6. Pull Request con CI en verde.
+
+## 9. Pendiente en el backend
+
+Recuperación de contraseña (requiere envío de correo), configuración del taller (`ConfiguracionTaller`) y el resto de módulos del contrato.
