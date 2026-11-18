@@ -132,6 +132,18 @@ export interface OrdenDetalle extends Orden {
 export interface FotoOrden { id: number; url: string; momento: 'RECEPCION' | 'PROCESO' | 'ENTREGA'; descripcion?: string }
 export interface Pago { id: number; monto: number; metodo: MetodoPago; fecha: string; notas?: string }
 
+export interface ClienteResumen { id: number; nombres: string; apellidos: string; documento: string; telefono: string; email: string }
+export interface CrearOrdenRequest {
+  clienteId: number; dispositivoId: number; fallaReportada: string
+  prioridad?: Prioridad; horasEstimadas?: number; garantiaDias?: number
+}
+export interface CambiarEstadoRequest { estado: EstadoOrden; diagnostico?: string; nota?: string }
+export interface Seguimiento {
+  codigoSeguimiento: string; tipo: TipoDispositivo; marca: string; modelo: string
+  estado: EstadoOrden; grupo: GrupoEstado; progreso: number
+  fechaIngreso: string; fechaEntregaEstimada?: string; lineaTiempo: PasoLineaTiempo[]
+}
+
 export interface Cotizacion {
   id: number; estado: EstadoCotizacion; tipoDispositivo: TipoDispositivo; marca: string; modelo: string
   problema: string; descripcion?: string; costoMateriales: number; costoManoObra: number
@@ -177,6 +189,8 @@ export interface ServicioCatalogo {
 }
 export interface TecnicoPendiente { id: number; nombres: string; apellidos: string; email: string; nombreTaller: string; verificacion: Verificacion; certificadoUrl: string; fechaCarga: string }
 ```
+
+**Nota:** `GET /api/dispositivos` devuelve un arreglo `Dispositivo[]` (no paginado). Un técnico lo consulta con `?clienteId=`, y busca clientes con `GET /api/clientes?q=` (`Page<ClienteResumen>`).
 
 **Fórmula de cotización** (la calcula el backend; los mocks deben imitarla): `total = (costoMateriales + horasEstimadas × tarifaHora) × (1 + margenPorcentaje/100)`.
 

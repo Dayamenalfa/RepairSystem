@@ -1,0 +1,214 @@
+package com.repairsystem.api.service;
+
+import com.repairsystem.api.domain.Cliente;
+import com.repairsystem.api.domain.Dispositivo;
+import com.repairsystem.api.domain.EstadoOrden;
+import com.repairsystem.api.domain.OrdenEstadoHistorial;
+import com.repairsystem.api.domain.OrdenReparacion;
+import com.repairsystem.api.domain.Prioridad;
+import com.repairsystem.api.domain.Rol;
+import com.repairsystem.api.domain.Tecnico;
+import com.repairsystem.api.presentation.dto.DispositivoDtos.DispositivoResponse;
+import com.repairsystem.api.presentation.dto.OrdenDtos.CambiarEstadoRequest;
+import com.repairsystem.api.presentation.dto.OrdenDtos.CambiarPrioridadRequest;
+import com.repairsystem.api.presentation.dto.OrdenDtos.CrearOrdenRequest;
+import com.repairsystem.api.presentation.dto.OrdenDtos.OrdenDetalleResponse;
+import com.repairsystem.api.presentation.dto.OrdenDtos.OrdenResponse;
+import com.repairsystem.api.presentation.dto.OrdenDtos.PasoLineaTiempo;
+import com.repairsystem.api.presentation.dto.OrdenDtos.SeguimientoResponse;
+import com.repairsystem.api.presentation.dto.PageResponse;
+import com.repairsystem.api.presentation.error.ApiException;
+import com.repairsystem.api.repository.ClienteRepository;
+import com.repairsystem.api.repository.DispositivoRepository;
+import com.repairsystem.api.repository.OrdenBusquedaRepository;
+import com.repairsystem.api.repository.OrdenEstadoHistorialRepository;
+import com.repairsystem.api.repository.OrdenFiltro;
+import com.repairsystem.api.repository.OrdenReparacionRepository;
+import com.repairsystem.api.repository.TecnicoRepository;
+import com.repairsystem.api.repository.UsuarioRepository;
+import com.repairsystem.api.security.AuthenticatedUser;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Órdenes de reparación: recepción, seguimiento y cambios de estado (RF-006 y RF-007). */
+@Service
+public class OrdenService {
+
+    private static final int GARANTIA_POR_DEFECTO_DIAS = 30;
+
+    private final OrdenReparacionRepository ordenes;
+    private final OrdenBusquedaRepository busqueda;
+    private final OrdenEstadoHistorialRepository historial;
+    private final DispositivoRepository dispositivos;
+    private final ClienteRepository clientes;
+    private final TecnicoRepository tecnicos;
+    private final UsuarioRepository usuarios;
+    private final CodigoSeguimientoGenerator generador;
+
+    public OrdenService(
+            OrdenReparacionRepository ordenes,
+            OrdenBusquedaRepository busqueda,
+            OrdenEstadoHistorialRepository historial,
+            DispositivoRepository dispositivos,
+            ClienteRepository clientes,
+            TecnicoRepository tecnicos,
+            UsuarioRepository usuarios,
+            CodigoSeguimientoGenerator generador) {
+        this.ordenes = ordenes;
+        this.busqueda = busqueda;
+        this.historial = historial;
+        this.dispositivos = dispositivos;
+        this.clientes = clientes;
+        this.tecnicos = tecnicos;
+        this.usuarios = usuarios;
+        this.generador = generador;
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<OrdenResponse> listar(AuthenticatedUser usuario, OrdenFiltro filtro, int page, int size) {
+        OrdenFiltro efectivo = filtro;
+        if (usuario.rol() == Rol.CLIENTE) {
+            Cliente cliente = clientes.findByUsuarioId(usuario.id())
+                    .orElseThrow(() -> new ApiException(HttpStatus.FORBIDDEN, "Tu usuario no tiene perfil de cliente"));
+            efectivo = new OrdenFiltro(filtro.estado(), filtro.grupo(), filtro.prioridad(),
+                    filtro.dispositivoId(), cliente.getId(), filtro.desde(), filtro.hasta());
+        }
+        var paginacion = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100));
+        return PageResponse.de(busqueda.buscar(efectivo, paginacion), this::aRespuesta);
+    }
+
+    @Transactional(readOnly = true)
+    public OrdenDetalleResponse detalle(AuthenticatedUser usuario, Long id) {
+        return aDetalle(visible(usuario, id));
+    }
+
+    @Transactional
+    public OrdenDetalleResponse crear(AuthenticatedUser usuario, CrearOrdenRequest r) {
+        Tecnico tecnico = tecnicos.findByUsuarioId(usuario.id())
+                .orElseThrow(() -> new ApiException(HttpStatus.FORBIDDEN, "Tu usuario no tiene perfil de técnico"));
+        Cliente cliente = clientes.findById(r.clienteId())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Cliente no encontrado"));
+        Dispositivo dispositivo = dispositivos.findById(r.dispositivoId())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Dispositivo no encontrado"));
+        if (!dispositivo.getCliente().getId().equals(cliente.getId()) || !dispositivo.isActivo()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "El dispositivo no pertenece a ese cliente");
+        }
+
+        OrdenReparacion o = new OrdenReparacion();
+        o.setCodigoSeguimiento(codigoUnico());
+        o.setDispositivo(dispositivo);
+        o.setTecnico(tecnico);
+        o.setFallaReportada(r.fallaReportada().trim());
+        o.setEstado(EstadoOrden.RECIBIDO);
+        o.setPrioridad(r.prioridad() == null ? Prioridad.NORMAL : r.prioridad());
+        o.setHorasEstimadas(r.horasEstimadas() == null ? BigDecimal.ZERO : r.horasEstimadas());
+        o.setCostoManoObra(BigDecimal.ZERO);
+        o.setGarantiaDias(r.garantiaDias() == null ? GARANTIA_POR_DEFECTO_DIAS : r.garantiaDias());
+        ordenes.save(o);
+        registrar(o, EstadoOrden.RECIBIDO, "Equipo recibido en el taller", usuario.id());
+        return aDetalle(o);
+    }
+
+    @Transactional
+    public OrdenDetalleResponse cambiarEstado(AuthenticatedUser usuario, Long id, CambiarEstadoRequest r) {
+        OrdenReparacion o = ordenes.findById(id).orElseThrow(OrdenService::noEncontrada);
+        EstadoOrden destino = r.estado();
+        if (!o.getEstado().puedePasarA(destino)) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "No se puede pasar de " + o.getEstado() + " a " + destino);
+        }
+        o.setEstado(destino);
+        if (r.diagnostico() != null && !r.diagnostico().isBlank()) {
+            o.setDiagnostico(r.diagnostico().trim());
+        }
+        if (destino == EstadoOrden.ENTREGADO) {
+            o.setFechaEntrega(Instant.now());
+        }
+        registrar(o, destino, r.nota(), usuario.id());
+        return aDetalle(o);
+    }
+
+    @Transactional
+    public OrdenResponse cambiarPrioridad(Long id, CambiarPrioridadRequest r) {
+        OrdenReparacion o = ordenes.findById(id).orElseThrow(OrdenService::noEncontrada);
+        o.setPrioridad(r.prioridad());
+        return aRespuesta(o);
+    }
+
+    /** Consulta pública por código: solo datos del equipo y del avance, nada personal. */
+    @Transactional(readOnly = true)
+    public SeguimientoResponse seguimiento(String codigo) {
+        OrdenReparacion o = ordenes.findByCodigoSeguimiento(codigo.trim().toUpperCase())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "No encontramos una reparación con ese código"));
+        Dispositivo d = o.getDispositivo();
+        return new SeguimientoResponse(
+                o.getCodigoSeguimiento(), d.getTipo().name(), d.getMarca(), d.getModelo(), o.getEstado(),
+                o.getEstado().getGrupo(), o.getEstado().getProgreso(), o.getFechaIngreso(),
+                o.getFechaEntregaEstimada(), lineaTiempo(o.getId()));
+    }
+
+    // ---- auxiliares ----
+
+    private OrdenReparacion visible(AuthenticatedUser usuario, Long id) {
+        OrdenReparacion o = ordenes.findById(id).orElseThrow(OrdenService::noEncontrada);
+        if (usuario.rol() == Rol.CLIENTE
+                && !o.getDispositivo().getCliente().getUsuario().getId().equals(usuario.id())) {
+            throw noEncontrada();
+        }
+        return o;
+    }
+
+    private void registrar(OrdenReparacion orden, EstadoOrden estado, String nota, Long usuarioId) {
+        OrdenEstadoHistorial h = new OrdenEstadoHistorial();
+        h.setOrden(orden);
+        h.setEstado(estado);
+        h.setFecha(Instant.now());
+        h.setNota(nota == null || nota.isBlank() ? null : nota.trim());
+        h.setUsuario(usuarioId == null ? null : usuarios.getReferenceById(usuarioId));
+        historial.save(h);
+    }
+
+    private String codigoUnico() {
+        for (int intento = 0; intento < 10; intento++) {
+            String codigo = generador.generar();
+            if (!ordenes.existsByCodigoSeguimiento(codigo)) {
+                return codigo;
+            }
+        }
+        throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "No se pudo generar el código de seguimiento");
+    }
+
+    private List<PasoLineaTiempo> lineaTiempo(Long ordenId) {
+        return historial.findByOrdenIdOrderByFechaAscIdAsc(ordenId).stream()
+                .map(h -> new PasoLineaTiempo(h.getEstado(), h.getFecha(), h.getNota()))
+                .toList();
+    }
+
+    private OrdenDetalleResponse aDetalle(OrdenReparacion o) {
+        return OrdenDetalleResponse.de(aRespuesta(o), lineaTiempo(o.getId()));
+    }
+
+    /** Materiales (RF-016) y pagos (RF-018) todavía no existen: los costos de materiales y los abonos valen 0. */
+    private OrdenResponse aRespuesta(OrdenReparacion o) {
+        Dispositivo d = o.getDispositivo();
+        var usuarioCliente = d.getCliente().getUsuario();
+        BigDecimal materiales = BigDecimal.ZERO;
+        BigDecimal total = o.getCostoManoObra().add(materiales);
+        return new OrdenResponse(
+                o.getId(), o.getCodigoSeguimiento(), DispositivoResponse.de(d),
+                usuarioCliente.getNombres() + " " + usuarioCliente.getApellidos(),
+                o.getEstado(), o.getEstado().getGrupo(), o.getPrioridad(), o.getFallaReportada(),
+                o.getDiagnostico(), o.getHorasEstimadas(), o.getFechaIngreso(), o.getFechaEntregaEstimada(),
+                o.getFechaEntrega(), o.getCostoManoObra(), materiales, total, total,
+                o.getGarantiaDias(), o.getEstado().getProgreso());
+    }
+
+    private static ApiException noEncontrada() {
+        return new ApiException(HttpStatus.NOT_FOUND, "Orden no encontrada");
+    }
+}

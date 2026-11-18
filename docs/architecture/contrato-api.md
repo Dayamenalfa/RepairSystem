@@ -62,11 +62,17 @@ Acuerdo entre frontend y backend. **El frontend construye contra este contrato u
 
 | Método | Ruta | Rol | Descripción |
 |--------|------|-----|-------------|
-| GET | `/api/dispositivos` | Cliente | Dispositivos del cliente autenticado |
+| GET | `/api/dispositivos` | Cliente, Técnico | Cliente: los suyos. Técnico: exige `?clienteId=`. Devuelve un **arreglo** (lista corta, sin paginar) |
 | POST | `/api/dispositivos` | Cliente | Crea un dispositivo |
 | GET | `/api/dispositivos/{id}` | Cliente, Técnico | Detalle |
 | PUT | `/api/dispositivos/{id}` | Cliente | Actualiza |
 | DELETE | `/api/dispositivos/{id}` | Cliente | `409` si tiene órdenes |
+
+### Clientes (para que el técnico registre recepciones)
+
+| Método | Ruta | Rol | Descripción |
+|--------|------|-----|-------------|
+| GET | `/api/clientes` | Técnico | Busca clientes por nombre, documento o correo (`q`). Paginado. Cada elemento: `{ id, nombres, apellidos, documento, telefono, email }` |
 
 ## Órdenes de reparación (RF-006, RF-007, RF-018)
 
@@ -159,3 +165,17 @@ Transiciones de estado permitidas: `RECIBIDO → EN_DIAGNOSTICO → ESPERANDO_AP
 | PATCH | `/api/notificaciones/{id}/leida` | Todos | Marca una |
 | PATCH | `/api/notificaciones/leidas` | Todos | Marca todas |
 | GET / PUT | `/api/notificaciones/preferencias` | Todos | Canales activos (`APP`, `CORREO`, `TELEGRAM`) |
+
+## Cuerpos de petición y respuestas de dispositivos y órdenes
+
+| Petición | Cuerpo |
+|----------|--------|
+| `POST /api/dispositivos` y `PUT /api/dispositivos/{id}` | `{ tipo, marca, modelo, serial?, descripcion? }` |
+| `POST /api/ordenes` (técnico) | `{ clienteId, dispositivoId, fallaReportada, prioridad?, horasEstimadas?, garantiaDias? }`. Responde `201` con el detalle. Estado inicial `RECIBIDO`, prioridad `NORMAL` y garantía de 30 días si no se indican |
+| `PATCH /api/ordenes/{id}/estado` | `{ estado, diagnostico?, nota? }`. `409` si la transición no es válida |
+| `PATCH /api/ordenes/{id}/prioridad` | `{ prioridad }` |
+
+- Transiciones permitidas: `RECIBIDO → EN_DIAGNOSTICO`; `EN_DIAGNOSTICO → ESPERANDO_APROBACION | EN_REPARACION`; `ESPERANDO_APROBACION → EN_REPARACION`; `EN_REPARACION → REPARADO`; `REPARADO → ENTREGADO`. Desde cualquier estado anterior a `ENTREGADO` se puede pasar a `CANCELADO`.
+- `GET /api/ordenes`: los filtros `desde` y `hasta` son fechas `AAAA-MM-DD` sobre la fecha de ingreso. Un cliente solo ve sus órdenes.
+- Mientras no existan los módulos de materiales (RF-016) y pagos (RF-018), `costoMateriales` es `0`, `total` es el costo de mano de obra y `saldoPendiente` es igual al total; `materiales`, `pagos` y `fotos` del detalle llegan como arreglos vacíos y `resena` como `null`.
+- `GET /api/seguimiento/{codigo}` responde `{ codigoSeguimiento, tipo, marca, modelo, estado, grupo, progreso, fechaIngreso, fechaEntregaEstimada, lineaTiempo }`, sin datos personales. El código no distingue mayúsculas de minúsculas.

@@ -32,6 +32,7 @@ Regla de dependencia: `presentation → service → repository → domain`. Un c
 | `V1` | usuarios, clientes, técnicos, certificados, configuración del taller, códigos de recuperación |
 | `V2` | dispositivos, proveedores, materiales, servicios, cotizaciones, órdenes, fotos, compras, pagos |
 | `V3` | domicilios, chat, noticias, tienda, reseñas, notificaciones |
+| `V4` | historial de estados de las órdenes (línea de tiempo) |
 
 ## 3. Autenticación y roles
 
@@ -151,6 +152,15 @@ curl -s -X PATCH http://localhost:8080/api/admin/tecnicos/3/verificacion \
 5. Pruebas, y si cambia el esquema, una migración nueva.
 6. Pull Request con CI en verde.
 
-## 9. Pendiente en el backend
+## 9. Módulos del backend
 
-Recuperación de contraseña (requiere envío de correo), configuración del taller (`ConfiguracionTaller`) y el resto de módulos del contrato.
+| Módulo | Estado |
+|---|---|
+| Autenticación, roles y verificación de técnicos (RF-001 a RF-003) | Listo |
+| Dispositivos (RF-005) y clientes para el técnico | Listo |
+| Órdenes de reparación y seguimiento (RF-006, RF-007) | Listo. Falta subir fotos |
+| Recuperación de contraseña (RF-004) | Pendiente (requiere envío de correo) |
+| Configuración del taller y catálogo de servicios (RF-008) | Pendiente |
+| Cotización, domicilio, calendario, chat, noticias, tienda, reseñas, materiales, estadísticas, pagos, notificaciones | Pendientes |
+
+Con `app.seed.demo-users=true` (perfil `dev`) se crean, además de los usuarios de prueba, 3 dispositivos y 4 órdenes de ejemplo para `cliente@demo.com` en distintos estados.

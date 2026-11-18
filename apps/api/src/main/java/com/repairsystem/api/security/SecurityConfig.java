@@ -50,6 +50,13 @@ public class SecurityConfig {
                                 "/api/auth/restablecer-password").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/seguimiento/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/dispositivos").hasRole("CLIENTE")
+                        .requestMatchers(HttpMethod.PUT, "/api/dispositivos/*").hasRole("CLIENTE")
+                        .requestMatchers(HttpMethod.DELETE, "/api/dispositivos/*").hasRole("CLIENTE")
+                        .requestMatchers("/api/clientes", "/api/clientes/**").hasRole("TECNICO")
+                        .requestMatchers(HttpMethod.POST, "/api/ordenes").hasRole("TECNICO")
+                        .requestMatchers(HttpMethod.PATCH, "/api/ordenes/*/estado", "/api/ordenes/*/prioridad")
+                                .hasRole("TECNICO")
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((request, response, ex) -> escribirError(

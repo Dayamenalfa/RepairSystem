@@ -123,3 +123,6 @@ Fórmula: `costoMateriales = Σ(precio × cantidad)`; `costoManoObra = horasEsti
 - `Resena.ordenId` único y solo para órdenes `ENTREGADO`.
 - `Material.stock` nunca negativo; `MaterialOrden` y `CompraMaterial` actualizan el stock en la misma transacción.
 - `OrdenReparacion.codigoSeguimiento` se genera aleatorio y no secuencial.
+
+### OrdenEstadoHistorial (agregada en la migración V4)
+`id`, `ordenId`, `estado`, `fecha`, `nota`, `usuarioId` (quién hizo el cambio, nullable). Una fila por cada cambio de estado de una orden; es la línea de tiempo que ve el cliente. Relación: `OrdenReparacion 1──N OrdenEstadoHistorial`.
