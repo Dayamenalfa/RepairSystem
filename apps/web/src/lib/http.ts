@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { mockAdapter } from '@/mocks/mockAdapter'
 
 export const TOKEN_STORAGE_KEY = 'repairsystem.token'
 export const UNAUTHORIZED_EVENT = 'auth:unauthorized'
@@ -6,6 +7,10 @@ export const UNAUTHORIZED_EVENT = 'auth:unauthorized'
 export const http = axios.create({
   baseURL: '/api',
 })
+
+if (import.meta.env.VITE_USE_MOCKS !== 'false') {
+  http.defaults.adapter = mockAdapter
+}
 
 http.interceptors.request.use((config) => {
   const token = localStorage.getItem(TOKEN_STORAGE_KEY)
