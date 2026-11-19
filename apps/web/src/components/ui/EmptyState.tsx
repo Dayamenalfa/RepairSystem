@@ -1,0 +1,26 @@
+import type { ReactNode } from 'react'
+import { cn } from '@/lib/cn'
+
+interface EmptyStateProps {
+  icon?: ReactNode
+  title: string
+  description?: string
+  action?: ReactNode
+  className?: string
+}
+
+export function EmptyState({ icon, title, description, action, className }: EmptyStateProps) {
+  return (
+    <div
+      className={cn(
+        'flex flex-col items-center gap-3 border border-concrete bg-canvas px-6 py-section text-center',
+        className,
+      )}
+    >
+      {icon && <div className="text-ash">{icon}</div>}
+      <h3 className="text-body font-semibold text-carbon">{title}</h3>
+      {description && <p className="max-w-md text-body-sm text-ash">{description}</p>}
+      {action && <div className="mt-2">{action}</div>}
+    </div>
+  )
+}
