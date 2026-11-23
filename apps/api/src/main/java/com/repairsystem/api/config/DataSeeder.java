@@ -3,6 +3,10 @@ package com.repairsystem.api.config;
 import com.repairsystem.api.domain.Cliente;
 import com.repairsystem.api.domain.Dispositivo;
 import com.repairsystem.api.domain.EstadoOrden;
+import com.repairsystem.api.domain.Material;
+import com.repairsystem.api.domain.MaterialOrden;
+import com.repairsystem.api.domain.MetodoPago;
+import com.repairsystem.api.domain.Pago;
 import com.repairsystem.api.domain.OrdenEstadoHistorial;
 import com.repairsystem.api.domain.OrdenReparacion;
 import com.repairsystem.api.domain.Prioridad;
@@ -14,8 +18,11 @@ import com.repairsystem.api.domain.EstadoUsuario;
 import com.repairsystem.api.domain.Verificacion;
 import com.repairsystem.api.repository.ClienteRepository;
 import com.repairsystem.api.repository.DispositivoRepository;
+import com.repairsystem.api.repository.MaterialOrdenRepository;
+import com.repairsystem.api.repository.MaterialRepository;
 import com.repairsystem.api.repository.OrdenEstadoHistorialRepository;
 import com.repairsystem.api.repository.OrdenReparacionRepository;
+import com.repairsystem.api.repository.PagoRepository;
 import com.repairsystem.api.repository.TecnicoRepository;
 import com.repairsystem.api.repository.UsuarioRepository;
 import com.repairsystem.api.service.CodigoSeguimientoGenerator;
@@ -51,6 +58,9 @@ public class DataSeeder implements ApplicationRunner {
     private final OrdenReparacionRepository ordenes;
     private final OrdenEstadoHistorialRepository historial;
     private final CodigoSeguimientoGenerator generador;
+    private final MaterialRepository materiales;
+    private final MaterialOrdenRepository materialesOrden;
+    private final PagoRepository pagos;
     private final PasswordEncoder encoder;
     private final String adminEmail;
     private final String adminPassword;
@@ -64,6 +74,9 @@ public class DataSeeder implements ApplicationRunner {
             OrdenReparacionRepository ordenes,
             OrdenEstadoHistorialRepository historial,
             CodigoSeguimientoGenerator generador,
+            MaterialRepository materiales,
+            MaterialOrdenRepository materialesOrden,
+            PagoRepository pagos,
             PasswordEncoder encoder,
             @Value("${app.seed.admin-email:}") String adminEmail,
             @Value("${app.seed.admin-password:}") String adminPassword,
@@ -75,6 +88,9 @@ public class DataSeeder implements ApplicationRunner {
         this.ordenes = ordenes;
         this.historial = historial;
         this.generador = generador;
+        this.materiales = materiales;
+        this.materialesOrden = materialesOrden;
+        this.pagos = pagos;
         this.encoder = encoder;
         this.adminEmail = adminEmail;
         this.adminPassword = adminPassword;
@@ -133,10 +149,59 @@ public class DataSeeder implements ApplicationRunner {
         Dispositivo portatil = dispositivo(cliente, TipoDispositivo.PORTATIL, "Lenovo", "IdeaPad 3", "SN-DEMO-0002");
         Dispositivo consola = dispositivo(cliente, TipoDispositivo.CONSOLA, "Sony", "PlayStation 5", "SN-DEMO-0003");
         orden(celular, tecnico, "La pantalla no responde al tacto", Prioridad.URGENTE, "2.5", EstadoOrden.RECIBIDO, 1);
-        orden(portatil, tecnico, "Se apaga solo y se calienta mucho", Prioridad.ALTA, "4", EstadoOrden.EN_REPARACION, 4);
+        OrdenReparacion enReparacion =
+                orden(portatil, tecnico, "Se apaga solo y se calienta mucho", Prioridad.ALTA, "4", EstadoOrden.EN_REPARACION, 4);
         orden(consola, tecnico, "No lee los discos", Prioridad.NORMAL, "3", EstadoOrden.ESPERANDO_APROBACION, 3);
-        orden(celular, tecnico, "La batería dura muy poco", Prioridad.BAJA, "1.5", EstadoOrden.ENTREGADO, 14);
-        log.info("Dispositivos y reparaciones de ejemplo creados para cliente@demo.com");
+        OrdenReparacion entregada =
+                orden(celular, tecnico, "La batería dura muy poco", Prioridad.BAJA, "1.5", EstadoOrden.ENTREGADO, 14);
+        sembrarInventario(tecnico, enReparacion, entregada);
+        log.info("Dispositivos, reparaciones e inventario de ejemplo creados para cliente@demo.com");
+    }
+
+    /** Inventario de ejemplo: la batería y el kit de limpieza quedan en alerta de stock. */
+    private void sembrarInventario(Tecnico tecnico, OrdenReparacion enReparacion, OrdenReparacion entregada) {
+        Material pantalla = material(tecnico, "Pantalla Samsung A54", "Pantallas", "180000", "3", "2");
+        Material bateria = material(tecnico, "Batería universal para celular", "Baterías", "35000", "2", "3");
+        Material pasta = material(tecnico, "Pasta térmica", "Insumos", "8000", "10", "2");
+        material(tecnico, "Kit de limpieza para consolas", "Limpieza", "25000", "2", "2");
+        usar(entregada, bateria, "1");
+        usar(enReparacion, pasta, "1");
+        pago(entregada, "80000", MetodoPago.EFECTIVO, 13);
+        pago(enReparacion, "50000", MetodoPago.TRANSFERENCIA, 3);
+        log.debug("Material de ejemplo: {}", pantalla.getNombre());
+    }
+
+    private Material material(Tecnico tecnico, String nombre, String categoria, String costo, String stock, String minimo) {
+        Material m = new Material();
+        m.setTecnico(tecnico);
+        m.setNombre(nombre);
+        m.setCategoria(categoria);
+        m.setUnidad("unidad");
+        m.setCostoUnitario(new BigDecimal(costo));
+        m.setStock(new BigDecimal(stock));
+        m.setStockMinimo(new BigDecimal(minimo));
+        m.setActivo(true);
+        return materiales.save(m);
+    }
+
+    private void usar(OrdenReparacion orden, Material material, String cantidad) {
+        MaterialOrden uso = new MaterialOrden();
+        uso.setOrden(orden);
+        uso.setMaterial(material);
+        uso.setCantidad(new BigDecimal(cantidad));
+        uso.setCostoUnitario(material.getCostoUnitario());
+        uso.setFecha(orden.getFechaIngreso().plus(2, ChronoUnit.DAYS));
+        materialesOrden.save(uso);
+        material.setStock(material.getStock().subtract(uso.getCantidad()));
+    }
+
+    private void pago(OrdenReparacion orden, String monto, MetodoPago metodo, int diasAtras) {
+        Pago p = new Pago();
+        p.setOrden(orden);
+        p.setMonto(new BigDecimal(monto));
+        p.setMetodo(metodo);
+        p.setFecha(Instant.now().minus(diasAtras, ChronoUnit.DAYS));
+        pagos.save(p);
     }
 
     private Dispositivo dispositivo(Cliente cliente, TipoDispositivo tipo, String marca, String modelo, String serial) {
@@ -150,7 +215,7 @@ public class DataSeeder implements ApplicationRunner {
         return dispositivos.save(d);
     }
 
-    private void orden(Dispositivo dispositivo, Tecnico tecnico, String falla, Prioridad prioridad,
+    private OrdenReparacion orden(Dispositivo dispositivo, Tecnico tecnico, String falla, Prioridad prioridad,
                        String horas, EstadoOrden estadoFinal, int diasAtras) {
         int indiceFinal = CADENA.indexOf(estadoFinal);
         Instant ingreso = Instant.now().minus(diasAtras, ChronoUnit.DAYS);
@@ -178,6 +243,7 @@ public class DataSeeder implements ApplicationRunner {
             h.setFecha(ingreso.plus(i, ChronoUnit.DAYS));
             historial.save(h);
         }
+        return o;
     }
 
     private Usuario crear(String nombres, String apellidos, String email, String password, Rol rol, EstadoUsuario estado) {
