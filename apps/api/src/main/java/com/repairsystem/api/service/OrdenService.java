@@ -13,17 +13,22 @@ import com.repairsystem.api.presentation.dto.OrdenDtos.CambiarEstadoRequest;
 import com.repairsystem.api.presentation.dto.OrdenDtos.CambiarPrioridadRequest;
 import com.repairsystem.api.presentation.dto.OrdenDtos.CrearOrdenRequest;
 import com.repairsystem.api.presentation.dto.OrdenDtos.OrdenDetalleResponse;
+import com.repairsystem.api.presentation.dto.OrdenDtos.MaterialUsadoResponse;
 import com.repairsystem.api.presentation.dto.OrdenDtos.OrdenResponse;
+import com.repairsystem.api.presentation.dto.OrdenDtos.PagoResponse;
 import com.repairsystem.api.presentation.dto.OrdenDtos.PasoLineaTiempo;
 import com.repairsystem.api.presentation.dto.OrdenDtos.SeguimientoResponse;
 import com.repairsystem.api.presentation.dto.PageResponse;
+import com.repairsystem.api.presentation.dto.PagoDtos.PagosResponse;
 import com.repairsystem.api.presentation.error.ApiException;
 import com.repairsystem.api.repository.ClienteRepository;
 import com.repairsystem.api.repository.DispositivoRepository;
+import com.repairsystem.api.repository.MaterialOrdenRepository;
 import com.repairsystem.api.repository.OrdenBusquedaRepository;
 import com.repairsystem.api.repository.OrdenEstadoHistorialRepository;
 import com.repairsystem.api.repository.OrdenFiltro;
 import com.repairsystem.api.repository.OrdenReparacionRepository;
+import com.repairsystem.api.repository.PagoRepository;
 import com.repairsystem.api.repository.TecnicoRepository;
 import com.repairsystem.api.repository.UsuarioRepository;
 import com.repairsystem.api.security.AuthenticatedUser;
@@ -35,7 +40,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Órdenes de reparación: recepción, seguimiento y cambios de estado (RF-006 y RF-007). */
+/** Órdenes de reparación: recepción, seguimiento, cambios de estado y costos (RF-006, RF-007). */
 @Service
 public class OrdenService {
 
@@ -49,6 +54,8 @@ public class OrdenService {
     private final TecnicoRepository tecnicos;
     private final UsuarioRepository usuarios;
     private final CodigoSeguimientoGenerator generador;
+    private final MaterialOrdenRepository materialesOrden;
+    private final PagoRepository pagos;
 
     public OrdenService(
             OrdenReparacionRepository ordenes,
@@ -58,7 +65,9 @@ public class OrdenService {
             ClienteRepository clientes,
             TecnicoRepository tecnicos,
             UsuarioRepository usuarios,
-            CodigoSeguimientoGenerator generador) {
+            CodigoSeguimientoGenerator generador,
+            MaterialOrdenRepository materialesOrden,
+            PagoRepository pagos) {
         this.ordenes = ordenes;
         this.busqueda = busqueda;
         this.historial = historial;
@@ -67,6 +76,8 @@ public class OrdenService {
         this.tecnicos = tecnicos;
         this.usuarios = usuarios;
         this.generador = generador;
+        this.materialesOrden = materialesOrden;
+        this.pagos = pagos;
     }
 
     @Transactional(readOnly = true)
@@ -190,21 +201,28 @@ public class OrdenService {
     }
 
     private OrdenDetalleResponse aDetalle(OrdenReparacion o) {
-        return OrdenDetalleResponse.de(aRespuesta(o), lineaTiempo(o.getId()));
+        var usados = materialesOrden.findByOrdenIdOrderByFechaAscIdAsc(o.getId());
+        var abonos = pagos.findByOrdenIdOrderByFechaAscIdAsc(o.getId());
+        return OrdenDetalleResponse.de(
+                aRespuesta(o),
+                lineaTiempo(o.getId()),
+                usados.stream().map(OrdenMaterialService::aRespuesta).toList(),
+                abonos.stream().map(PagosResponse::aRespuesta).toList());
     }
 
-    /** Materiales (RF-016) y pagos (RF-018) todavía no existen: los costos de materiales y los abonos valen 0. */
+    /** El total es mano de obra + materiales usados; el saldo descuenta los abonos registrados. */
     private OrdenResponse aRespuesta(OrdenReparacion o) {
         Dispositivo d = o.getDispositivo();
         var usuarioCliente = d.getCliente().getUsuario();
-        BigDecimal materiales = BigDecimal.ZERO;
+        BigDecimal materiales = CostosOrden.materiales(materialesOrden.findByOrdenIdOrderByFechaAscIdAsc(o.getId()));
         BigDecimal total = o.getCostoManoObra().add(materiales);
+        BigDecimal saldo = total.subtract(CostosOrden.pagado(pagos.findByOrdenIdOrderByFechaAscIdAsc(o.getId())));
         return new OrdenResponse(
                 o.getId(), o.getCodigoSeguimiento(), DispositivoResponse.de(d),
                 usuarioCliente.getNombres() + " " + usuarioCliente.getApellidos(),
                 o.getEstado(), o.getEstado().getGrupo(), o.getPrioridad(), o.getFallaReportada(),
                 o.getDiagnostico(), o.getHorasEstimadas(), o.getFechaIngreso(), o.getFechaEntregaEstimada(),
-                o.getFechaEntrega(), o.getCostoManoObra(), materiales, total, total,
+                o.getFechaEntrega(), o.getCostoManoObra(), materiales, total, saldo,
                 o.getGarantiaDias(), o.getEstado().getProgreso());
     }
 

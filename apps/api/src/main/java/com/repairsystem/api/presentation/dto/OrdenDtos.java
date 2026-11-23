@@ -105,11 +105,17 @@ public final class OrdenDtos {
             ResenaResponse resena) {
 
         public static OrdenDetalleResponse de(OrdenResponse o, List<PasoLineaTiempo> linea) {
+            return de(o, linea, List.of(), List.of());
+        }
+
+        public static OrdenDetalleResponse de(
+                OrdenResponse o, List<PasoLineaTiempo> linea, List<MaterialUsadoResponse> materiales,
+                List<PagoResponse> pagos) {
             return new OrdenDetalleResponse(
                     o.id(), o.codigoSeguimiento(), o.dispositivo(), o.clienteNombre(), o.estado(), o.grupo(),
                     o.prioridad(), o.fallaReportada(), o.diagnostico(), o.horasEstimadas(), o.fechaIngreso(),
                     o.fechaEntregaEstimada(), o.fechaEntrega(), o.costoManoObra(), o.costoMateriales(), o.total(),
-                    o.saldoPendiente(), o.garantiaDias(), o.progreso(), linea, List.of(), List.of(), List.of(), null);
+                    o.saldoPendiente(), o.garantiaDias(), o.progreso(), linea, materiales, pagos, List.of(), null);
         }
     }
 
