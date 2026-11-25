@@ -45,7 +45,7 @@ export function FileUpload({
       <div
         className={cn(
           'flex flex-col items-center gap-2 border border-dashed px-4 py-6 text-center',
-          shownError ? 'border-status-danger' : 'border-concrete',
+          shownError ? 'border-status-danger' : 'border-ash',
         )}
       >
         <Upload size={20} className="text-ash" aria-hidden="true" />

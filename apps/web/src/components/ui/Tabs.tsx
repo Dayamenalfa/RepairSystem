@@ -28,7 +28,7 @@ export function Tabs<T extends string>({ tabs, active, onChange, className }: Ta
             className={cn(
               'whitespace-nowrap border-b-2 px-4 py-2 text-body-sm',
               isActive
-                ? 'border-carbon font-semibold text-carbon'
+                ? 'border-carbon font-bold text-carbon'
                 : 'border-transparent text-ash hover:text-carbon',
             )}
           >

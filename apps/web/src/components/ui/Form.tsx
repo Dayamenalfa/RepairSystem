@@ -6,10 +6,11 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/cn'
 
 const baseInput =
-  'block w-full border border-concrete bg-canvas px-3 py-2 text-body-sm text-carbon placeholder:text-ash focus:border-carbon focus:outline-none disabled:cursor-not-allowed disabled:bg-fog'
+  'block w-full border border-ash bg-canvas px-3 py-2 text-body-sm text-carbon placeholder:text-ash focus:border-carbon focus:outline-none disabled:cursor-not-allowed disabled:bg-fog'
 const errorBorder = 'border-status-danger'
 
 interface FieldProps {
@@ -84,14 +85,26 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
   ref,
 ) {
   return (
-    <select
-      ref={ref}
-      aria-invalid={invalid || undefined}
-      className={cn(baseInput, invalid ? errorBorder : undefined, className)}
-      {...props}
-    >
-      {children}
-    </select>
+    <div className="relative">
+      <select
+        ref={ref}
+        aria-invalid={invalid || undefined}
+        className={cn(
+          baseInput,
+          'appearance-none pr-10',
+          invalid ? errorBorder : undefined,
+          className,
+        )}
+        {...props}
+      >
+        {children}
+      </select>
+      <ChevronDown
+        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ash"
+        size={16}
+        aria-hidden="true"
+      />
+    </div>
   )
 })
 
@@ -114,7 +127,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Che
           ref={ref}
           id={inputId}
           type="checkbox"
-          className={cn('mt-0.5 h-4 w-4 border-carbon accent-carbon', className)}
+          className={cn('mt-0.5 h-4 w-4 border-ash accent-carbon', className)}
           {...props}
         />
         <label htmlFor={inputId} className="text-body-sm text-carbon">

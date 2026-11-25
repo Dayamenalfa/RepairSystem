@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/cn'
 
@@ -20,16 +20,41 @@ interface ModalProps {
 }
 
 export function Modal({ open, onClose, title, children, footer, size = 'md' }: ModalProps) {
+  const titleId = useId()
+  const previousFocusRef = useRef<HTMLElement | null>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
+
   useEffect(() => {
     if (!open) return
+
+    previousFocusRef.current = document.activeElement as HTMLElement
+
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
     }
     document.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
+
+    // Enfocar el primer elemento interactivo o el diálogo
+    setTimeout(() => {
+      if (dialogRef.current) {
+        const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+        )
+        if (focusable.length > 0) {
+          focusable[0].focus()
+        } else {
+          dialogRef.current.focus()
+        }
+      }
+    }, 0)
+
     return () => {
       document.removeEventListener('keydown', onKey)
       document.body.style.overflow = ''
+      if (previousFocusRef.current) {
+        previousFocusRef.current.focus()
+      }
     }
   }, [open, onClose])
 
@@ -41,21 +66,23 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: M
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="modal-title"
-        className={cn('w-full border border-carbon bg-canvas', sizeMap[size])}
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className={cn('w-full border border-carbon bg-canvas outline-none', sizeMap[size])}
         onClick={(e) => e.stopPropagation()}
       >
         <header className="flex items-center justify-between border-b border-concrete px-6 py-4">
-          <h2 id="modal-title" className="text-body font-semibold text-carbon">
+          <h2 id={titleId} className="text-body font-bold text-carbon">
             {title}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="text-ash hover:text-carbon"
+            className="text-ash hover:text-carbon focus:outline-none focus-visible:outline-carbon"
           >
             <X size={20} />
           </button>

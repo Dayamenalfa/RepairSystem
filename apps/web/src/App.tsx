@@ -8,12 +8,10 @@ import { UiKitPage } from '@/pages/UiKitPage'
 
 export function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <Routes>
-        {/* Página temporal de revisión del kit UI (se elimina más adelante). */}
         <Route path="/ui" element={<UiKitPage />} />
 
-        {/* Públicas */}
         <Route element={<PublicLayout />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/login" element={<PlaceholderPage title="Iniciar sesión" hito="H3" />} />
@@ -37,9 +35,9 @@ export function App() {
             path="/seguimiento/:codigo"
             element={<PlaceholderPage title="Seguimiento de reparación" hito="H4" />}
           />
+          <Route path="*" element={<PlaceholderPage title="Página no encontrada" hito="—" />} />
         </Route>
 
-        {/* Cliente */}
         <Route element={<RequireRole rol="CLIENTE" />}>
           <Route element={<AppShell />}>
             <Route
@@ -82,7 +80,6 @@ export function App() {
           </Route>
         </Route>
 
-        {/* Técnico */}
         <Route element={<RequireRole rol="TECNICO" />}>
           <Route element={<AppShell />}>
             <Route
@@ -137,7 +134,6 @@ export function App() {
           </Route>
         </Route>
 
-        {/* Admin */}
         <Route element={<RequireRole rol="ADMIN" />}>
           <Route element={<AppShell />}>
             <Route
@@ -146,9 +142,6 @@ export function App() {
             />
           </Route>
         </Route>
-
-        {/* 404 */}
-        <Route path="*" element={<PlaceholderPage title="Página no encontrada" hito="—" />} />
       </Routes>
     </BrowserRouter>
   )
