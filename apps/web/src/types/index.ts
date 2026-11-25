@@ -1,9 +1,3 @@
-// Tipos compartidos de RepairSystem. Fuente: CONTEXTO_FRONTEND.md § 5 y contrato-api.md.
-// REGLA: los nombres de los campos NO se renombran; son el contrato con el backend.
-
-// ---------------------------------------------------------------------------
-// Enumeraciones
-// ---------------------------------------------------------------------------
 export type Rol = 'CLIENTE' | 'TECNICO' | 'ADMIN'
 export type EstadoUsuario = 'ACTIVO' | 'PENDIENTE' | 'RECHAZADO' | 'INACTIVO' | 'BLOQUEADO'
 export type EstadoOrden =
@@ -26,9 +20,6 @@ export type MetodoPago = 'EFECTIVO' | 'TRANSFERENCIA'
 export type CategoriaTienda =
   'CONTROLES' | 'CABLES' | 'CABEZALES' | 'KITS_LIMPIEZA' | 'PANTALLAS' | 'BATERIAS' | 'OTROS'
 
-// ---------------------------------------------------------------------------
-// Envoltorios generales
-// ---------------------------------------------------------------------------
 export interface Page<T> {
   content: T[]
   page: number
@@ -46,9 +37,6 @@ export interface ApiError {
   path: string
 }
 
-// ---------------------------------------------------------------------------
-// Usuarios y autenticación
-// ---------------------------------------------------------------------------
 export interface Usuario {
   id: number
   nombres: string
@@ -64,9 +52,6 @@ export interface LoginResponse {
   usuario: Usuario
 }
 
-// ---------------------------------------------------------------------------
-// Dispositivos y órdenes
-// ---------------------------------------------------------------------------
 export interface Dispositivo {
   id: number
   clienteId: number
@@ -166,9 +151,6 @@ export interface Seguimiento {
   lineaTiempo: PasoLineaTiempo[]
 }
 
-// ---------------------------------------------------------------------------
-// Cotizaciones
-// ---------------------------------------------------------------------------
 export interface Cotizacion {
   id: number
   estado: EstadoCotizacion
@@ -186,9 +168,6 @@ export interface Cotizacion {
   vigenteHasta?: string
 }
 
-// ---------------------------------------------------------------------------
-// Materiales e inventario
-// ---------------------------------------------------------------------------
 export interface Material {
   id: number
   nombre: string
@@ -215,9 +194,6 @@ export interface CompraMaterial {
   fecha: string
 }
 
-// ---------------------------------------------------------------------------
-// Domicilio
-// ---------------------------------------------------------------------------
 export interface SolicitudDomicilio {
   id: number
   ordenId?: number
@@ -231,9 +207,6 @@ export interface SolicitudDomicilio {
   whatsappUrl: string
 }
 
-// ---------------------------------------------------------------------------
-// Calendario
-// ---------------------------------------------------------------------------
 export interface EventoCalendario {
   ordenId: number
   titulo: string
@@ -244,9 +217,6 @@ export interface EventoCalendario {
   estado: EstadoOrden
 }
 
-// ---------------------------------------------------------------------------
-// Chat
-// ---------------------------------------------------------------------------
 export interface Conversacion {
   id: number
   clienteId: number
@@ -265,9 +235,6 @@ export interface Mensaje {
   leido: boolean
 }
 
-// ---------------------------------------------------------------------------
-// Noticias y tienda
-// ---------------------------------------------------------------------------
 export interface Noticia {
   id: number
   titulo: string
@@ -287,9 +254,6 @@ export interface EnlaceTienda {
   tienda: string
 }
 
-// ---------------------------------------------------------------------------
-// Reseñas
-// ---------------------------------------------------------------------------
 export interface Resena {
   id: number
   ordenId: number
@@ -298,9 +262,6 @@ export interface Resena {
   fecha: string
 }
 
-// ---------------------------------------------------------------------------
-// Notificaciones
-// ---------------------------------------------------------------------------
 export interface Notificacion {
   id: number
   tipo: string
@@ -311,9 +272,6 @@ export interface Notificacion {
   fecha: string
 }
 
-// ---------------------------------------------------------------------------
-// Configuración del taller y catálogo
-// ---------------------------------------------------------------------------
 export interface ConfiguracionTaller {
   tarifaHora: number
   margenPorcentaje: number
@@ -349,9 +307,47 @@ export interface TecnicoPendiente {
   fechaCarga: string
 }
 
-// ---------------------------------------------------------------------------
-// Health check (legado, se conserva por compatibilidad)
-// ---------------------------------------------------------------------------
+export interface Proveedor {
+  id: number
+  nombre: string
+  telefono?: string
+  email?: string
+  direccion?: string
+}
+
+export interface MaterialRequest {
+  nombre: string
+  categoria: string
+  unidad: string
+  costoUnitario: number
+  stock: number
+  stockMinimo: number
+}
+
+export interface CompraRequest {
+  cantidad: number
+  costoTotal: number
+  proveedorId?: number
+  notas?: string
+}
+
+export interface UsarMaterialRequest {
+  materialId: number
+  cantidad: number
+}
+
+export interface PagoRequest {
+  monto: number
+  metodo: MetodoPago
+  notas?: string
+}
+
+export interface PagosOrden {
+  pagos: Pago[]
+  totalPagado: number
+  saldoPendiente: number
+}
+
 export interface HealthStatus {
   status: string
   service: string

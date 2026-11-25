@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { Bell, Home, Star, Upload, Wrench } from 'lucide-react'
 import { formatCOP, formatDate, formatDateTime } from '@/lib/format'
 import {
+  Alert,
   Avatar,
   Badge,
   Button,
   Card,
   Checkbox,
+  ConfirmModal,
   CotizacionStatusBadge,
   DomicilioStatusBadge,
   EmptyState,
@@ -24,6 +26,7 @@ import {
   Spinner,
   StatCard,
   StockBadge,
+  Table,
   Tabs,
   Textarea,
   Timeline,
@@ -50,7 +53,9 @@ export function UiKitPage() {
   const [page, setPage] = useState(0)
   const [rating, setRating] = useState(4)
   const [modalOpen, setModalOpen] = useState(false)
+  const [confirmOpen, setConfirmOpen] = useState(false)
   const [certificado, setCertificado] = useState<File | null>(null)
+  const [alertVisible, setAlertVisible] = useState(true)
 
   const estados: EstadoOrden[] = [
     'RECIBIDO',
@@ -84,17 +89,70 @@ export function UiKitPage() {
     { estado: 'REPARADO', fecha: '2026-11-14T16:00:00-05:00' },
   ]
 
+  const tableData = [
+    {
+      id: 1,
+      cliente: 'Andrés Pérez',
+      dispositivo: 'Samsung Galaxy S22',
+      estado: 'EN_REPARACION',
+      total: 160000,
+    },
+    {
+      id: 2,
+      cliente: 'María Suárez',
+      dispositivo: 'iPhone 13',
+      estado: 'ENTREGADO',
+      total: 720000,
+    },
+    {
+      id: 3,
+      cliente: 'Jhon Rodríguez',
+      dispositivo: 'Nintendo Switch',
+      estado: 'RECIBIDO',
+      total: 170000,
+    },
+  ]
+  const tableCols = ['ID', 'Cliente', 'Dispositivo', 'Estado', 'Total']
+  // Anchos fijos para table-fixed
+  const colWidths = ['w-16', 'w-1/4', 'w-1/3', 'w-1/6', 'w-24']
+
   return (
     <main className="mx-auto max-w-page px-6 py-section">
-      <p className="border border-status-warning bg-status-warning-bg px-4 py-2 text-body-sm text-status-warning">
-        Página temporal de revisión del kit UI. Se eliminará en un hito posterior.
-      </p>
+      {alertVisible && (
+        <Alert
+          variant="warning"
+          title="Página temporal de revisión"
+          onClose={() => setAlertVisible(false)}
+        >
+          Este kit se revisa visualmente. Se eliminará en un hito posterior.
+        </Alert>
+      )}
 
       <h1 className="mt-8 text-display-sm text-carbon md:text-display">Kit UI</h1>
       <p className="mt-2 text-body text-ash">
         Vista previa de todos los componentes del sistema de diseño. Cambia a 375px y 1280px para
         verificar el comportamiento responsivo.
       </p>
+
+      <Section title="Alertas">
+        <div className="flex flex-col gap-4">
+          <Alert variant="info" title="Información">
+            Este es un mensaje informativo.
+          </Alert>
+          <Alert variant="success" title="Éxito">
+            La operación se completó correctamente.
+          </Alert>
+          <Alert variant="warning" title="Advertencia">
+            Ten en cuenta este aviso antes de continuar.
+          </Alert>
+          <Alert variant="danger" title="Peligro">
+            Ocurrió un error que requiere atención.
+          </Alert>
+          <Alert variant="info" title="Con cierre" onClose={() => {}}>
+            Este mensaje se puede cerrar.
+          </Alert>
+        </div>
+      </Section>
 
       <Section title="Botones">
         <div className="flex flex-wrap items-center gap-3">
@@ -210,14 +268,14 @@ export function UiKitPage() {
         </div>
         <div className="mt-6 grid gap-4 md:grid-cols-2">
           <Card>
-            <h3 className="text-body font-semibold text-carbon">Orden RS-2026-0004</h3>
+            <h3 className="text-body font-bold text-carbon">Orden RS-2026-0004</h3>
             <p className="mt-1 text-body-sm text-ash">iPhone 13 · María Suárez</p>
             <div className="mt-3 flex items-center gap-2">
               <OrderStatusBadge estado="EN_REPARACION" />
               <PriorityBadge prioridad="URGENTE" />
             </div>
             <p className="mt-3 text-body-sm text-carbon">
-              Total: <span className="font-semibold">{formatCOP(720000)}</span>
+              Total: <span className="font-bold">{formatCOP(720000)}</span>
             </p>
             <p className="text-xs text-ash">
               Ingreso: {formatDate('2026-11-11T16:00:00-05:00')} ·{' '}
@@ -225,14 +283,14 @@ export function UiKitPage() {
             </p>
           </Card>
           <Card>
-            <h3 className="text-body font-semibold text-carbon">Calificación</h3>
+            <h3 className="text-body font-bold text-carbon">Calificación</h3>
             <div className="mt-2">
               <Rating value={rating} onChange={setRating} />
               <p className="mt-1 text-xs text-ash">Valor actual: {rating} de 5</p>
             </div>
             <div className="mt-4">
               <Rating value={4.5} />
-              <p className="mt-1 text-xs text-ash">Solo lectura</p>
+              <p className="mt-1 text-xs text-ash">Solo lectura (media estrella y número)</p>
             </div>
           </Card>
         </div>
@@ -242,6 +300,90 @@ export function UiKitPage() {
         <Card>
           <Timeline pasos={pasos} />
         </Card>
+      </Section>
+
+      <Section title="Tablas">
+        <div className="flex flex-col gap-6">
+          <div>
+            <h3 className="mb-2 text-body-sm font-bold">Con datos</h3>
+            <Table>
+              <Table.Head>
+                <Table.Row>
+                  {tableCols.map((col, i) => (
+                    <Table.Th
+                      key={col}
+                      className={colWidths[i]}
+                      align={col === 'Total' ? 'right' : 'left'}
+                    >
+                      {col}
+                    </Table.Th>
+                  ))}
+                </Table.Row>
+              </Table.Head>
+              <Table.Body>
+                {tableData.map((row) => (
+                  <Table.Row key={row.id}>
+                    <Table.Td>{row.id}</Table.Td>
+                    <Table.Td>{row.cliente}</Table.Td>
+                    <Table.Td className="truncate">{row.dispositivo}</Table.Td>
+                    <Table.Td>
+                      <OrderStatusBadge estado={row.estado as EstadoOrden} />
+                    </Table.Td>
+                    <Table.Td align="right">{formatCOP(row.total)}</Table.Td>
+                  </Table.Row>
+                ))}
+              </Table.Body>
+            </Table>
+          </div>
+          <div>
+            <h3 className="mb-2 text-body-sm font-bold">Vacío</h3>
+            <Table>
+              <Table.Head>
+                <Table.Row>
+                  {tableCols.map((col, i) => (
+                    <Table.Th
+                      key={col}
+                      className={colWidths[i]}
+                      align={col === 'Total' ? 'right' : 'left'}
+                    >
+                      {col}
+                    </Table.Th>
+                  ))}
+                </Table.Row>
+              </Table.Head>
+              <Table.Body>
+                <Table.Empty cols={tableCols.length}>
+                  <EmptyState
+                    borderless
+                    title="Sin resultados"
+                    description="No hay órdenes para mostrar."
+                  />
+                </Table.Empty>
+              </Table.Body>
+            </Table>
+          </div>
+          <div>
+            <h3 className="mb-2 text-body-sm font-bold">Cargando</h3>
+            <Table>
+              <Table.Head>
+                <Table.Row>
+                  {tableCols.map((col, i) => (
+                    <Table.Th
+                      key={col}
+                      className={colWidths[i]}
+                      align={col === 'Total' ? 'right' : 'left'}
+                    >
+                      {col}
+                    </Table.Th>
+                  ))}
+                </Table.Row>
+              </Table.Head>
+              <Table.Body>
+                <Table.Skeleton cols={tableCols.length} rows={3} />
+              </Table.Body>
+            </Table>
+          </div>
+        </div>
       </Section>
 
       <Section title="Tabs y paginación">
@@ -286,9 +428,12 @@ export function UiKitPage() {
             onChange={setCertificado}
             hint="Se revisará por el equipo administrador."
           />
-          <div className="flex items-start">
+          <div className="flex flex-wrap items-start gap-3">
             <Button leftIcon={<Upload size={16} />} onClick={() => setModalOpen(true)}>
               Abrir modal de ejemplo
+            </Button>
+            <Button variant="danger" onClick={() => setConfirmOpen(true)}>
+              Abrir ConfirmModal
             </Button>
           </div>
         </div>
@@ -314,6 +459,17 @@ export function UiKitPage() {
             </Field>
           </div>
         </Modal>
+        <ConfirmModal
+          open={confirmOpen}
+          onClose={() => setConfirmOpen(false)}
+          onConfirm={() => {
+            setConfirmOpen(false)
+          }}
+          title="Eliminar material"
+          message="¿Estás seguro de que deseas eliminar este material del inventario? Esta acción no se puede deshacer."
+          confirmLabel="Eliminar"
+          confirmVariant="danger"
+        />
       </Section>
 
       <p className="border-t border-concrete pt-6 text-xs text-ash">

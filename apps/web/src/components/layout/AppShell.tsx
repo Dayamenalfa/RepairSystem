@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
+  BarChart3,
   Bell,
-  Calendar,
+  Briefcase,
   Calculator,
-  DollarSign,
+  Calendar,
   Home,
   LogOut,
   Menu,
@@ -21,8 +22,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react'
-import type { ReactNode } from 'react'
-import { useAuth } from '@/contexts/AuthContext'
+import { homeRouteForRole, useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/cn'
 import { Avatar } from '@/components/ui/Avatar'
 
@@ -51,10 +51,10 @@ const menuByRol: Record<'CLIENTE' | 'TECNICO' | 'ADMIN', MenuItem[]> = {
     { to: '/taller/chat', label: 'Chat', icon: <MessageSquare size={18} /> },
     { to: '/taller/noticias', label: 'Noticias', icon: <Newspaper size={18} /> },
     { to: '/taller/materiales', label: 'Materiales', icon: <Package size={18} /> },
-    { to: '/taller/servicios', label: 'Servicios', icon: <Settings size={18} /> },
+    { to: '/taller/servicios', label: 'Servicios', icon: <Briefcase size={18} /> },
     { to: '/taller/configuracion', label: 'Configuración', icon: <Settings size={18} /> },
     { to: '/taller/domicilios', label: 'Domicilios', icon: <Truck size={18} /> },
-    { to: '/taller/estadisticas', label: 'Estadísticas', icon: <DollarSign size={18} /> },
+    { to: '/taller/estadisticas', label: 'Estadísticas', icon: <BarChart3 size={18} /> },
     { to: '/taller/resenas', label: 'Reseñas', icon: <Star size={18} /> },
     { to: '/taller/notificaciones', label: 'Notificaciones', icon: <Bell size={18} /> },
   ],
@@ -65,15 +65,17 @@ function SidebarContent({
   items,
   onNavigate,
   onClose,
+  homeUrl,
 }: {
   items: MenuItem[]
   onNavigate?: () => void
   onClose?: () => void
+  homeUrl: string
 }) {
   return (
     <>
       <div className="flex items-center justify-between border-b border-canvas/20 px-6 py-5">
-        <Link to="/" className="text-body font-semibold text-canvas">
+        <Link to={homeUrl} className="text-body font-bold text-canvas focus-visible:outline-canvas">
           RepairSystem
         </Link>
         {onClose && (
@@ -81,13 +83,13 @@ function SidebarContent({
             type="button"
             onClick={onClose}
             aria-label="Cerrar menú"
-            className="text-canvas hover:opacity-80 md:hidden"
+            className="text-canvas hover:opacity-80 md:hidden focus-visible:outline-canvas"
           >
             <X size={20} />
           </button>
         )}
       </div>
-      <nav className="flex-1 overflow-y-auto py-4">
+      <nav aria-label="Navegación principal" className="flex-1 overflow-y-auto py-4">
         <ul className="flex flex-col">
           {items.map((item) => (
             <li key={item.to}>
@@ -96,7 +98,7 @@ function SidebarContent({
                 onClick={onNavigate}
                 className={({ isActive }) =>
                   cn(
-                    'flex items-center gap-3 border-l-2 px-6 py-3 text-body-sm',
+                    'flex items-center gap-3 border-l-2 px-6 py-3 text-body-sm focus-visible:outline-canvas',
                     isActive
                       ? 'border-canvas bg-canvas/10 text-canvas'
                       : 'border-transparent text-canvas/80 hover:text-canvas',
@@ -119,15 +121,26 @@ export function AppShell() {
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
 
+  useEffect(() => {
+    if (!menuOpen) return
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false)
+    }
+    document.addEventListener('keydown', handleEscape)
+    return () => document.removeEventListener('keydown', handleEscape)
+  }, [menuOpen])
+
   if (!usuario) return null
 
   const items = menuByRol[usuario.rol]
+  const homeUrl = homeRouteForRole(usuario.rol)
+
   const notificationsLink =
     usuario.rol === 'CLIENTE'
       ? '/cliente/notificaciones'
       : usuario.rol === 'TECNICO'
         ? '/taller/notificaciones'
-        : '/admin/tecnicos'
+        : null
 
   async function handleLogout() {
     await logout()
@@ -137,7 +150,7 @@ export function AppShell() {
   return (
     <div className="min-h-screen bg-canvas text-carbon md:flex">
       <aside className="hidden w-60 shrink-0 flex-col bg-carbon md:flex">
-        <SidebarContent items={items} />
+        <SidebarContent items={items} homeUrl={homeUrl} />
       </aside>
 
       {menuOpen && (
@@ -147,9 +160,15 @@ export function AppShell() {
             onClick={() => setMenuOpen(false)}
             aria-hidden="true"
           />
-          <aside className="absolute inset-y-0 left-0 flex w-64 flex-col bg-carbon text-canvas">
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menú de navegación"
+            className="absolute inset-y-0 left-0 flex w-64 flex-col bg-carbon text-canvas"
+          >
             <SidebarContent
               items={items}
+              homeUrl={homeUrl}
               onNavigate={() => setMenuOpen(false)}
               onClose={() => setMenuOpen(false)}
             />
@@ -168,13 +187,15 @@ export function AppShell() {
             <Menu size={22} />
           </button>
           <div className="flex items-center gap-3">
-            <Link
-              to={notificationsLink}
-              className="text-carbon hover:text-ash"
-              aria-label="Notificaciones"
-            >
-              <Bell size={20} />
-            </Link>
+            {notificationsLink && (
+              <Link
+                to={notificationsLink}
+                className="text-carbon hover:text-ash"
+                aria-label="Notificaciones"
+              >
+                <Bell size={20} />
+              </Link>
+            )}
             <div className="flex items-center gap-2">
               <Avatar nombres={usuario.nombres} apellidos={usuario.apellidos} size="sm" />
               <span className="hidden text-body-sm text-carbon md:inline">

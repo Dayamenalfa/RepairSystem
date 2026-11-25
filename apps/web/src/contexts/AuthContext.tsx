@@ -39,24 +39,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return
     }
     let cancelled = false
-    authService
-      .me()
-      .then((u) => {
+
+    const fetchUser = async () => {
+      try {
+        const u = await authService.me()
         if (!cancelled) setUsuario(u)
-      })
-      .catch(() => {
+      } catch {
         if (cancelled) return
         localStorage.removeItem(TOKEN_STORAGE_KEY)
         setUsuario(null)
         setToken(null)
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) setIsLoading(false)
-      })
+      }
+    }
+
+    fetchUser()
+
     return () => {
       cancelled = true
     }
   }, [token, usuario])
+
+  // ... (el resto del archivo se mantiene igual)
 
   useEffect(() => {
     const handler = () => {

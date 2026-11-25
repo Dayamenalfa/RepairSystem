@@ -29,7 +29,7 @@ export function Badge({ variant = 'neutral', children, className }: BadgeProps) 
   return (
     <span
       className={cn(
-        'inline-flex items-center border px-2 py-0.5 text-xs font-medium',
+        'inline-flex items-center whitespace-nowrap border px-2 py-0.5 text-xs font-medium',
         variantClasses[variant],
         className,
       )}
@@ -38,8 +38,6 @@ export function Badge({ variant = 'neutral', children, className }: BadgeProps) 
     </span>
   )
 }
-
-// --- Orden ---
 
 export const estadoOrdenVariant: Record<EstadoOrden, BadgeVariant> = {
   RECIBIDO: 'neutral',
@@ -65,8 +63,6 @@ export function OrderStatusBadge({ estado }: { estado: EstadoOrden }) {
   return <Badge variant={estadoOrdenVariant[estado]}>{estadoOrdenLabel[estado]}</Badge>
 }
 
-// --- Prioridad ---
-
 export const prioridadVariant: Record<Prioridad, BadgeVariant> = {
   BAJA: 'neutral',
   NORMAL: 'neutral',
@@ -85,8 +81,6 @@ export function PriorityBadge({ prioridad }: { prioridad: Prioridad }) {
   return <Badge variant={prioridadVariant[prioridad]}>{prioridadLabel[prioridad]}</Badge>
 }
 
-// --- Grupo (útil para filtros y tablas) ---
-
 export const grupoEstadoLabel: Record<GrupoEstado, string> = {
   NO_INICIADA: 'No iniciada',
   EN_PROCESO: 'En proceso',
@@ -94,15 +88,11 @@ export const grupoEstadoLabel: Record<GrupoEstado, string> = {
   CANCELADA: 'Cancelada',
 }
 
-// --- Stock ---
-
 export function StockBadge({ stock, stockMinimo }: { stock: number; stockMinimo: number }) {
   if (stock === 0) return <Badge variant="danger">Sin stock</Badge>
   if (stock <= stockMinimo) return <Badge variant="warning">Stock bajo</Badge>
   return <Badge variant="success">Disponible</Badge>
 }
-
-// --- Cotización ---
 
 export const cotizacionVariant: Record<EstadoCotizacion, BadgeVariant> = {
   PENDIENTE_REVISION: 'warning',
@@ -124,8 +114,6 @@ export function CotizacionStatusBadge({ estado }: { estado: EstadoCotizacion }) 
   return <Badge variant={cotizacionVariant[estado]}>{cotizacionLabel[estado]}</Badge>
 }
 
-// --- Domicilio ---
-
 export const domicilioVariant: Record<EstadoDomicilio, BadgeVariant> = {
   PENDIENTE: 'warning',
   CONFIRMADA: 'info',
@@ -145,8 +133,6 @@ const domicilioLabel: Record<EstadoDomicilio, string> = {
 export function DomicilioStatusBadge({ estado }: { estado: EstadoDomicilio }) {
   return <Badge variant={domicilioVariant[estado]}>{domicilioLabel[estado]}</Badge>
 }
-
-// --- Usuario (para /admin/tecnicos en H8) ---
 
 export const estadoUsuarioVariant: Record<EstadoUsuario, BadgeVariant> = {
   ACTIVO: 'success',
