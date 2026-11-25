@@ -3,8 +3,13 @@ import { RequireRole } from '@/components/auth/RequireRole'
 import { AppShell } from '@/components/layout/AppShell'
 import { PublicLayout } from '@/components/layout/PublicLayout'
 import { HomePage } from '@/pages/HomePage'
+import { PrivacyPage } from '@/pages/PrivacyPage'
 import { PlaceholderPage } from '@/pages/PlaceholderPage'
 import { UiKitPage } from '@/pages/UiKitPage'
+import { LoginPage } from '@/pages/auth/LoginPage'
+import { RegisterClientePage } from '@/pages/auth/RegisterClientePage'
+import { RegisterTecnicoPage } from '@/pages/auth/RegisterTecnicoPage'
+import { RecoverPasswordPage } from '@/pages/auth/RecoverPasswordPage'
 
 export function App() {
   return (
@@ -14,23 +19,11 @@ export function App() {
 
         <Route element={<PublicLayout />}>
           <Route path="/" element={<HomePage />} />
-          <Route path="/login" element={<PlaceholderPage title="Iniciar sesión" hito="H3" />} />
-          <Route
-            path="/registro"
-            element={<PlaceholderPage title="Registro de cliente" hito="H3" />}
-          />
-          <Route
-            path="/registro-tecnico"
-            element={<PlaceholderPage title="Registro de técnico" hito="H3" />}
-          />
-          <Route
-            path="/recuperar-password"
-            element={<PlaceholderPage title="Recuperar contraseña" hito="H3" />}
-          />
-          <Route
-            path="/privacidad"
-            element={<PlaceholderPage title="Política de tratamiento de datos" hito="H3" />}
-          />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/registro" element={<RegisterClientePage />} />
+          <Route path="/registro-tecnico" element={<RegisterTecnicoPage />} />
+          <Route path="/recuperar-password" element={<RecoverPasswordPage />} />
+          <Route path="/privacidad" element={<PrivacyPage />} />
           <Route
             path="/seguimiento/:codigo"
             element={<PlaceholderPage title="Seguimiento de reparación" hito="H4" />}
@@ -44,6 +37,7 @@ export function App() {
               path="/cliente/inicio"
               element={<PlaceholderPage title="Inicio — Cliente" hito="H4" />}
             />
+            {/* ... Las demás rutas de cliente se mantienen igual ... */}
             <Route
               path="/cliente/reparaciones"
               element={<PlaceholderPage title="Mis reparaciones" hito="H4" />}
@@ -86,6 +80,7 @@ export function App() {
               path="/taller/inicio"
               element={<PlaceholderPage title="Inicio — Taller" hito="H6" />}
             />
+            {/* ... Las demás rutas de taller se mantienen igual ... */}
             <Route
               path="/taller/reparaciones"
               element={<PlaceholderPage title="Reparaciones" hito="H6" />}
