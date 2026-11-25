@@ -159,8 +159,10 @@ curl -s -X PATCH http://localhost:8080/api/admin/tecnicos/3/verificacion \
 | Autenticación, roles y verificación de técnicos (RF-001 a RF-003) | Listo |
 | Dispositivos (RF-005) y clientes para el técnico | Listo |
 | Órdenes de reparación y seguimiento (RF-006, RF-007) | Listo. Falta subir fotos |
+| Inventario de materiales, proveedores y uso por orden (RF-016) | Listo. Falta el panel de estadísticas de gastos |
+| Pagos y abonos (RF-018) | Listo |
 | Recuperación de contraseña (RF-004) | Pendiente (requiere envío de correo) |
 | Configuración del taller y catálogo de servicios (RF-008) | Pendiente |
-| Cotización, domicilio, calendario, chat, noticias, tienda, reseñas, materiales, estadísticas, pagos, notificaciones | Pendientes |
+| Cotización, domicilio, calendario, chat, noticias, tienda, reseñas, estadísticas, notificaciones | Pendientes |
 
-Con `app.seed.demo-users=true` (perfil `dev`) se crean, además de los usuarios de prueba, 3 dispositivos y 4 órdenes de ejemplo para `cliente@demo.com` en distintos estados.
+Con `app.seed.demo-users=true` (perfil `dev`) se crean, además de los usuarios de prueba, 3 dispositivos y 4 órdenes de ejemplo para `cliente@demo.com` en distintos estados, 4 materiales (dos en alerta de stock) y abonos en dos órdenes.

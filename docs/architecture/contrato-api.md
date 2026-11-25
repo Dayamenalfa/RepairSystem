@@ -177,5 +177,21 @@ Transiciones de estado permitidas: `RECIBIDO → EN_DIAGNOSTICO → ESPERANDO_AP
 
 - Transiciones permitidas: `RECIBIDO → EN_DIAGNOSTICO`; `EN_DIAGNOSTICO → ESPERANDO_APROBACION | EN_REPARACION`; `ESPERANDO_APROBACION → EN_REPARACION`; `EN_REPARACION → REPARADO`; `REPARADO → ENTREGADO`. Desde cualquier estado anterior a `ENTREGADO` se puede pasar a `CANCELADO`.
 - `GET /api/ordenes`: los filtros `desde` y `hasta` son fechas `AAAA-MM-DD` sobre la fecha de ingreso. Un cliente solo ve sus órdenes.
-- Mientras no existan los módulos de materiales (RF-016) y pagos (RF-018), `costoMateriales` es `0`, `total` es el costo de mano de obra y `saldoPendiente` es igual al total; `materiales`, `pagos` y `fotos` del detalle llegan como arreglos vacíos y `resena` como `null`.
+- `fotos` del detalle llega como arreglo vacío y `resena` como `null` mientras no existan esos módulos.
 - `GET /api/seguimiento/{codigo}` responde `{ codigoSeguimiento, tipo, marca, modelo, estado, grupo, progreso, fechaIngreso, fechaEntregaEstimada, lineaTiempo }`, sin datos personales. El código no distingue mayúsculas de minúsculas.
+
+## Materiales, proveedores y pagos (RF-016, RF-018)
+
+| Petición | Cuerpo / respuesta |
+|----------|--------------------|
+| `GET /api/materiales?q=` | Técnico. `Page<Material>` (`q` busca por nombre o categoría) |
+| `GET /api/materiales/alertas` | Técnico. **Arreglo** de materiales activos con `stock ≤ stockMinimo` |
+| `POST /api/materiales`, `PUT /api/materiales/{id}` | `{ nombre, categoria, unidad?, costoUnitario, stock?, stockMinimo, proveedorId?, activo? }`. `stock` solo se usa al crear: después cambia con compras y con el uso en órdenes |
+| `POST /api/materiales/{id}/compras` | `{ cantidad, costoTotal, proveedorId?, notas? }` → `201` `{ id, materialId, cantidad, costoTotal, fecha }`. Suma al stock y actualiza el costo unitario (`costoTotal / cantidad`) |
+| `GET /api/proveedores`, `POST /api/proveedores` | Técnico. Arreglo de `{ id, nombre, nit, telefono, correo, direccion }` |
+| `GET /api/ordenes/{id}/materiales` | Técnico. Arreglo de `MaterialUsado` |
+| `POST /api/ordenes/{id}/materiales` | `{ materialId, cantidad }` → `201` `MaterialUsado`. `409` si no hay stock suficiente o la orden está `ENTREGADO` o `CANCELADO` |
+| `GET /api/ordenes/{id}/pagos` | Cliente (solo las suyas) y técnico. `{ pagos: Pago[], total, pagado, saldoPendiente }` |
+| `POST /api/ordenes/{id}/pagos` | Técnico. `{ monto, metodo, notas? }` → `201` con el mismo formato. `409` si el abono supera el saldo o la orden está cancelada |
+
+El detalle de la orden (`GET /api/ordenes/{id}`) ya trae `materiales` y `pagos` reales, y `costoMateriales`, `total` y `saldoPendiente` se calculan con ellos: `total = costoManoObra + costoMateriales` y `saldoPendiente = total − abonos`.

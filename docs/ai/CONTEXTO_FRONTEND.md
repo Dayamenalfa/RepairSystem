@@ -138,6 +138,15 @@ export interface CrearOrdenRequest {
   prioridad?: Prioridad; horasEstimadas?: number; garantiaDias?: number
 }
 export interface CambiarEstadoRequest { estado: EstadoOrden; diagnostico?: string; nota?: string }
+export interface Proveedor { id: number; nombre: string; nit?: string; telefono?: string; correo?: string; direccion?: string }
+export interface MaterialRequest {
+  nombre: string; categoria: string; unidad?: string; costoUnitario: number
+  stock?: number; stockMinimo: number; proveedorId?: number; activo?: boolean
+}
+export interface CompraRequest { cantidad: number; costoTotal: number; proveedorId?: number; notas?: string }
+export interface UsarMaterialRequest { materialId: number; cantidad: number }
+export interface PagoRequest { monto: number; metodo: MetodoPago; notas?: string }
+export interface PagosOrden { pagos: Pago[]; total: number; pagado: number; saldoPendiente: number }
 export interface Seguimiento {
   codigoSeguimiento: string; tipo: TipoDispositivo; marca: string; modelo: string
   estado: EstadoOrden; grupo: GrupoEstado; progreso: number
