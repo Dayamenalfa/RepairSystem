@@ -33,6 +33,7 @@ Regla de dependencia: `presentation → service → repository → domain`. Un c
 | `V2` | dispositivos, proveedores, materiales, servicios, cotizaciones, órdenes, fotos, compras, pagos |
 | `V3` | domicilios, chat, noticias, tienda, reseñas, notificaciones |
 | `V4` | historial de estados de las órdenes (línea de tiempo) |
+| `V5` | intentos fallidos del código de recuperación de contraseña |
 
 ## 3. Autenticación y roles
 
@@ -62,7 +63,7 @@ En producción el administrador sale de las variables `ADMIN_EMAIL` y `ADMIN_PAS
 | `application-dev.properties` | Desarrollo local (base de datos Docker, secreto JWT de prueba, usuarios de prueba) |
 | `application-prod.properties` | Producción: todo por variables de entorno |
 
-Variables de producción: `SPRING_PROFILES_ACTIVE=prod`, `DATABASE_URL` (formato JDBC: `jdbc:postgresql://host:5432/base`), `DATABASE_USER`, `DATABASE_PASSWORD`, `JWT_SECRET` (mínimo 32 caracteres, aleatorio), `CORS_ORIGIN` (URL del frontend), `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `STORAGE_DIR`.
+Variables de producción: `SPRING_PROFILES_ACTIVE=prod`, `DATABASE_URL` (formato JDBC: `jdbc:postgresql://host:5432/base`), `DATABASE_USER`, `DATABASE_PASSWORD`, `JWT_SECRET` (mínimo 32 caracteres, aleatorio), `CORS_ORIGIN` (URL del frontend), `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `STORAGE_DIR`. Para que lleguen los correos de recuperación de contraseña: `BREVO_API_KEY` (llave de la API de una cuenta gratuita de Brevo) y `MAIL_FROM` (el remitente verificado en Brevo). Sin ellas la API funciona, pero los correos no salen.
 
 **Nunca** se sube un secreto real al repositorio.
 
@@ -182,10 +183,10 @@ curl -s -X PATCH http://localhost:8080/api/cotizaciones/2 -H "Authorization: Bea
 |---|---|
 | Autenticación, roles y verificación de técnicos (RF-001 a RF-003) | Listo |
 | Dispositivos (RF-005) y clientes para el técnico | Listo |
-| Órdenes de reparación y seguimiento (RF-006, RF-007) | Listo, con aprobación del cliente y ajuste de costos. Falta subir fotos |
-| Inventario de materiales, proveedores y uso por orden (RF-016) | Listo. Falta el panel de estadísticas de gastos |
+| Órdenes de reparación, fotos de recepción y seguimiento (RF-006, RF-007) | Listo, con aprobación del cliente, ajuste de costos y fotos (JPG/PNG, hasta 12 por orden) |
+| Inventario de materiales, proveedores y uso por orden (RF-016) | Listo |
 | Pagos y abonos (RF-018) | Listo |
-| Recuperación de contraseña (RF-004) | Pendiente (requiere envío de correo) |
+| Recuperación de contraseña (RF-004) | Listo. Código de 6 dígitos por correo; en desarrollo el correo aparece en la consola |
 | Configuración del taller y catálogo de servicios (RF-008) | Listo |
 | Cotización con aprobación del cliente (RF-009) | Listo |
 | Calendario y fecha de entrega por prioridad (RF-011) | Listo |

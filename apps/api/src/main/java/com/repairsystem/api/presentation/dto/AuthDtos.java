@@ -33,6 +33,29 @@ public final class AuthDtos {
         }
     }
 
+    public record RecuperarPasswordRequest(
+            @NotBlank(message = "El correo es obligatorio") @Email(message = "Correo no válido") String email) {
+    }
+
+    public record VerificarCodigoRequest(
+            @NotBlank(message = "El correo es obligatorio") @Email(message = "Correo no válido") String email,
+            @NotBlank(message = "El código es obligatorio")
+            @Pattern(regexp = "\\s*\\d{6}\\s*", message = "El código tiene 6 dígitos") String codigo) {
+    }
+
+    public record TokenTemporalResponse(String tokenTemporal) {
+    }
+
+    public record RestablecerPasswordRequest(
+            @NotBlank(message = "El permiso temporal es obligatorio") String tokenTemporal,
+            @NotBlank(message = "La contraseña es obligatoria")
+            @Pattern(regexp = PASSWORD_REGEX, message = PASSWORD_MENSAJE) String nuevaPassword) {
+    }
+
+    /** Respuesta de texto simple. */
+    public record MensajeResponse(String mensaje) {
+    }
+
     public record LoginResponse(String token, long expiresIn, UsuarioResponse usuario) {
     }
 

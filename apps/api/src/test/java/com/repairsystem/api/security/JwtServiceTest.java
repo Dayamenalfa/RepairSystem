@@ -53,6 +53,41 @@ class JwtServiceTest {
     }
 
     @Test
+    void elComprobanteDeRestablecimientoSeEmiteYSeValida() {
+        String token = servicio.emitirRestablecimiento(7L, 50L);
+
+        var datos = servicio.validarRestablecimiento(token);
+
+        assertTrue(datos.isPresent());
+        assertEquals(7L, datos.get().usuarioId());
+        assertEquals(50L, datos.get().codigoId());
+    }
+
+    @Test
+    void elComprobanteDeRestablecimientoNoSirveComoSesion() {
+        String token = servicio.emitirRestablecimiento(7L, 50L);
+
+        assertTrue(servicio.validar(token).isEmpty());
+    }
+
+    @Test
+    void unaSesionNormalNoSirveComoComprobanteDeRestablecimiento() {
+        String sesion = servicio.generarToken(7L, "a@b.com", Rol.CLIENTE);
+
+        assertTrue(servicio.validarRestablecimiento(sesion).isEmpty());
+    }
+
+    @Test
+    void rechazaComprobantesAlteradosAjenosOVencidos() {
+        String token = servicio.emitirRestablecimiento(7L, 50L);
+
+        assertTrue(servicio.validarRestablecimiento(token + "x").isEmpty());
+        assertTrue(servicio.validarRestablecimiento("basura").isEmpty());
+        assertTrue(new JwtService("otra-clave-distinta-con-mas-de-32-caracteres-999", 60)
+                .validarRestablecimiento(token).isEmpty());
+    }
+
+    @Test
     void informaLaDuracionEnSegundos() {
         assertEquals(3600, servicio.expiraEnSegundos());
     }

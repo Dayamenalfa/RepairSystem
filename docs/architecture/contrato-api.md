@@ -49,9 +49,9 @@ Acuerdo entre frontend y backend. **El frontend construye contra este contrato u
 | POST | `/api/auth/login` | Público | `{ email, password }` → `{ token, expiresIn, usuario }` |
 | POST | `/api/auth/registro-cliente` | Público | Registra un cliente. Requiere `aceptaTratamientoDatos: true` |
 | POST | `/api/auth/registro-tecnico` | Público | `multipart`: datos del técnico + archivo `certificado`. Queda `PENDIENTE` |
-| POST | `/api/auth/recuperar-password` | Público | `{ email }` → siempre `200` (no revela si existe) |
+| POST | `/api/auth/recuperar-password` | Público | `{ email }` → siempre `200 { mensaje }` (no revela si existe) |
 | POST | `/api/auth/verificar-codigo` | Público | `{ email, codigo }` → `{ tokenTemporal }` |
-| POST | `/api/auth/restablecer-password` | Público | `{ tokenTemporal, nuevaPassword }` |
+| POST | `/api/auth/restablecer-password` | Público | `{ tokenTemporal, nuevaPassword }` → `204` |
 | GET | `/api/auth/me` | Todos | Perfil del usuario autenticado |
 | POST | `/api/auth/logout` | Todos | Cierra la sesión |
 | GET | `/api/admin/tecnicos` | Admin | Filtros: `verificacion` |
@@ -85,7 +85,7 @@ Acuerdo entre frontend y backend. **El frontend construye contra este contrato u
 | PATCH | `/api/ordenes/{id}/prioridad` | Técnico | `{ prioridad }` |
 | PATCH | `/api/ordenes/{id}/costos` | Técnico | `{ horasEstimadas?, costoManoObra? }`. Fija las horas de trabajo y la mano de obra. Responde el detalle |
 | PATCH | `/api/ordenes/{id}/respuesta` | Cliente | `{ accion: 'APROBAR' \| 'RECHAZAR', motivo? }`. Solo cuando la orden está `ESPERANDO_APROBACION`. Responde el detalle |
-| POST | `/api/ordenes/{id}/fotos` | Técnico | `multipart`: `archivo`, `momento`, `descripcion?` |
+| POST | `/api/ordenes/{id}/fotos` | Técnico | `multipart`: `archivo`, `momento`, `descripcion?` → `201` `Foto`. Ver "Recuperación de contraseña y fotos" |
 | GET | `/api/ordenes/{id}/materiales` | Técnico | Materiales usados |
 | POST | `/api/ordenes/{id}/materiales` | Técnico | `{ materialId, cantidad }`. Descuenta stock |
 | GET | `/api/ordenes/{id}/pagos` | Cliente, Técnico | Abonos y saldo |
@@ -182,7 +182,7 @@ Detalle en la sección "Chat y estadísticas".
 
 - Transiciones permitidas: `RECIBIDO → EN_DIAGNOSTICO`; `EN_DIAGNOSTICO → ESPERANDO_APROBACION | EN_REPARACION`; `ESPERANDO_APROBACION → EN_REPARACION`; `EN_REPARACION → REPARADO`; `REPARADO → ENTREGADO`. Desde cualquier estado anterior a `ENTREGADO` se puede pasar a `CANCELADO`.
 - `GET /api/ordenes`: los filtros `desde` y `hasta` son fechas `AAAA-MM-DD` sobre la fecha de ingreso. Un cliente solo ve sus órdenes.
-- `fotos` del detalle llega como arreglo vacío mientras no exista ese módulo. `resena` trae la reseña de la orden o `null` si no tiene.
+- `fotos` del detalle trae las fotos de la orden (de la más antigua a la más reciente); `resena` trae la reseña de la orden o `null` si no tiene.
 - `GET /api/seguimiento/{codigo}` responde `{ codigoSeguimiento, tipo, marca, modelo, estado, grupo, progreso, fechaIngreso, fechaEntregaEstimada, lineaTiempo }`, sin datos personales. El código no distingue mayúsculas de minúsculas.
 
 ## Materiales, proveedores y pagos (RF-016, RF-018)
@@ -406,3 +406,36 @@ Qué significa cada cifra:
 - **Horas programadas:** suma de las horas estimadas de las órdenes activas (`RECIBIDO` a `EN_REPARACION`) cuya fecha de entrega estimada cae ese día.
 - **Ingresos:** abonos registrados (`Pago`). **Gastos:** compras de materiales. **Balance:** ingresos − gastos (puede ser negativo).
 - **Alertas de stock:** materiales activos con `stock ≤ stockMinimo`. **Domicilios pendientes:** solicitudes en `PENDIENTE`. **Cotizaciones por revisar:** las que están en `PENDIENTE_REVISION`.
+
+---
+
+## Recuperación de contraseña y fotos (RF-004, RF-006)
+
+### Recuperar la contraseña (tres pasos, endpoints públicos)
+
+| Petición | Cuerpo / respuesta |
+|----------|--------------------|
+| `POST /api/auth/recuperar-password` | `{ email }` → siempre `200` `{ mensaje }`, exista o no el correo. Si la cuenta existe y está activa, le llega un correo con un código de 6 dígitos |
+| `POST /api/auth/verificar-codigo` | `{ email, codigo }` (código de 6 dígitos) → `200` `{ tokenTemporal }`. `400` si el código es incorrecto, venció o ya no sirve |
+| `POST /api/auth/restablecer-password` | `{ tokenTemporal, nuevaPassword }` → `204`. La contraseña sigue las mismas reglas del registro (8 a 64 caracteres, una mayúscula y un número). `400` si el permiso venció o ya se usó |
+
+- El código **vence a los 15 minutos** y se guarda cifrado. Pedir otro código anula el anterior; no se envía más de uno por minuto (si se pide antes, la respuesta es la misma `200` pero no sale otro correo).
+- Con **5 códigos incorrectos** seguidos el código deja de servir y hay que pedir uno nuevo. Todos los errores de código dicen lo mismo, sin revelar si el correo existe.
+- `tokenTemporal` dura 10 minutos, **no sirve como sesión** (no se puede usar en `Authorization`) y se gasta al cambiar la contraseña: sirve una sola vez.
+- Al cambiar la contraseña también se desbloquea la cuenta si estaba bloqueada por intentos fallidos, y la persona recibe un correo avisando del cambio. No se inicia sesión sola: el frontend lleva a `/login`.
+- Las cuentas que no están activas (pendientes, rechazadas, bloqueadas) no reciben código.
+- **Desarrollo:** sin proveedor de correo, el correo (con el código) se escribe en la consola donde corre la API; con el perfil `dev` no hace falta configurar nada.
+
+### Fotos de las órdenes
+
+`Foto` = `{ id, url, momento: 'RECEPCION' | 'PROCESO' | 'ENTREGA', descripcion }`. `url` es **relativa al servidor de la API** (por ejemplo `/api/archivos/fotos/3f2a....jpg`): el frontend le antepone la dirección base de la API (`VITE_API_URL`) para el `<img src>`. Las fotos se piden sin token, para que funcionen en una etiqueta `<img>`; su nombre es un identificador aleatorio imposible de adivinar.
+
+| Petición | Cuerpo / respuesta |
+|----------|--------------------|
+| `POST /api/ordenes/{id}/fotos` (técnico) | `multipart/form-data`: `archivo` (JPG o PNG, máx. 8 MB), `momento` (`RECEPCION`, `PROCESO` o `ENTREGA`), `descripcion?` (máx. 200) → `201` `Foto` |
+| `GET /api/archivos/fotos/{nombre}` | La imagen. Público |
+| `GET /api/ordenes/{id}` | Trae `fotos: Foto[]` |
+
+- Una foto por petición; el frontend envía una petición por foto cuando hay varias. Una orden admite **máximo 12 fotos** (`409` si ya las tiene).
+- Se comprueba que el archivo sea de verdad una imagen (`400` si no, aunque tenga extensión `.jpg`). No se aceptan otros formatos (por ejemplo `HEIC` o `WEBP`): conviene que el frontend reduzca la foto a unos 1600 px de ancho y la convierta a JPG antes de enviarla, para que suba rápido.
+- Hoy las fotos se guardan en disco del servidor (ver D-18).

@@ -49,6 +49,8 @@ public class SecurityConfig {
                                 "/api/auth/verificar-codigo",
                                 "/api/auth/restablecer-password").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/seguimiento/**").permitAll()
+                        // Las fotos se piden desde <img>, que no envía el token. El nombre es un UUID imposible de adivinar.
+                        .requestMatchers(HttpMethod.GET, "/api/archivos/fotos/*").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/dispositivos").hasRole("CLIENTE")
                         .requestMatchers(HttpMethod.PUT, "/api/dispositivos/*").hasRole("CLIENTE")
@@ -88,6 +90,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/estadisticas/**").hasRole("TECNICO")
                         .requestMatchers("/api/ordenes/*/materiales").hasRole("TECNICO")
                         .requestMatchers(HttpMethod.POST, "/api/ordenes/*/pagos").hasRole("TECNICO")
+                        .requestMatchers(HttpMethod.POST, "/api/ordenes/*/fotos").hasRole("TECNICO")
                         .requestMatchers(HttpMethod.POST, "/api/ordenes").hasRole("TECNICO")
                         .requestMatchers(HttpMethod.PATCH,
                                 "/api/ordenes/*/estado", "/api/ordenes/*/prioridad", "/api/ordenes/*/costos")

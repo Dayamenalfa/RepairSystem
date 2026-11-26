@@ -57,7 +57,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ErrorResponse> tooLarge(HttpServletRequest request) {
-        return build(HttpStatus.BAD_REQUEST, "El archivo supera el tamaño máximo permitido (5 MB)", List.of(), request);
+        return build(HttpStatus.BAD_REQUEST, "El archivo supera el tamaño máximo permitido (8 MB)", List.of(), request);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
