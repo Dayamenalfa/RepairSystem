@@ -35,8 +35,14 @@ export function LoginPage() {
       const from = (location.state as { from?: { pathname: string } })?.from?.pathname
       navigate(from || homeRouteForRole(res.usuario.rol), { replace: true })
     } catch (error) {
-      if (isAxiosError(error) && error.response?.data?.message) {
-        setApiError(error.response.data.message)
+      if (isAxiosError(error)) {
+        if (error.response?.status === 401) {
+          setApiError('Correo o contraseña incorrectos')
+        } else if (error.response?.data?.message) {
+          setApiError(error.response.data.message)
+        } else {
+          setApiError('Error al iniciar sesión. Intenta de nuevo.')
+        }
       } else {
         setApiError('Error al iniciar sesión. Intenta de nuevo.')
       }
