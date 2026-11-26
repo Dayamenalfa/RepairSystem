@@ -191,6 +191,7 @@ curl -s -X PATCH http://localhost:8080/api/cotizaciones/2 -H "Authorization: Bea
 | Calendario y fecha de entrega por prioridad (RF-011) | Listo |
 | Domicilios por WhatsApp (RF-010) | Listo |
 | Reseñas (RF-015) | Listo |
-| Chat, noticias, tienda, estadísticas, notificaciones | Pendientes |
+| Noticias (RF-013), tienda por marca (RF-014) y notificaciones (RF-019) | Listo. Las notificaciones se entregan solo en la app |
+| Chat, estadísticas | Pendientes |
 
-Con `app.seed.demo-users=true` (perfil `dev`) se crean, además de los usuarios de prueba, 3 dispositivos y 4 órdenes de ejemplo para `cliente@demo.com` en distintos estados, 4 materiales (dos en alerta de stock) y abonos en dos órdenes. También la configuración del taller (tarifa 30.000 por hora, margen 20 %, 6 horas por día) y 4 servicios de catálogo (cambio de pantalla Samsung Galaxy A54, cambio de batería Samsung, mantenimiento Lenovo y limpieza PlayStation 5).
+Con `app.seed.demo-users=true` (perfil `dev`) se crean, además de los usuarios de prueba, 3 dispositivos y 4 órdenes de ejemplo para `cliente@demo.com` en distintos estados, 4 materiales (dos en alerta de stock) y abonos en dos órdenes. También la configuración del taller (tarifa 30.000 por hora, margen 20 %, 6 horas por día) y 4 servicios de catálogo (cambio de pantalla Samsung Galaxy A54, cambio de batería Samsung, mantenimiento Lenovo y limpieza PlayStation 5), 2 noticias, 8 enlaces de tienda (Samsung, Sony y Lenovo) y algunas notificaciones para el cliente y el técnico de ejemplo.

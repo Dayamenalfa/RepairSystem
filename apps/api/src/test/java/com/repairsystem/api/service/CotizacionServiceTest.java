@@ -10,6 +10,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.repairsystem.api.domain.TipoNotificacion;
 import com.repairsystem.api.domain.Cliente;
 import com.repairsystem.api.domain.ConfiguracionTaller;
 import com.repairsystem.api.domain.Cotizacion;
@@ -67,9 +68,10 @@ class CotizacionServiceTest {
     private final TecnicoRepository tecnicos = mock(TecnicoRepository.class);
     private final ConfiguracionService configuracion = new ConfiguracionService(configuraciones, tecnicos);
     private final AgendaService agenda = new AgendaService(ordenes, configuracion);
+    private final RegistroNotificador notificador = new RegistroNotificador();
     private final CotizacionService servicio = new CotizacionService(
             cotizaciones, clientes, dispositivos, servicios, materiales, ordenes, historial, usuarios,
-            new CodigoSeguimientoGenerator(), configuracion, agenda);
+            new CodigoSeguimientoGenerator(), configuracion, agenda, notificador);
 
     private final AuthenticatedUser clienteUsuario = new AuthenticatedUser(10L, "c@demo.com", Rol.CLIENTE);
     private final Cliente cliente = cliente(5L, 10L);
@@ -434,5 +436,48 @@ class CotizacionServiceTest {
 
         assertEquals(1, pagina.content().size());
         assertEquals(1L, pagina.totalElements());
+    }
+
+    // ---- avisos automáticos ----
+
+    @Test
+    void unaCotizacionSinPrecioAvisaAlTecnicoQueDebeRevisarla() {
+        catalogoConPantalla();
+
+        servicio.crear(clienteUsuario, pedido("Se mojó"));
+
+        var aviso = notificador.de(TipoNotificacion.COTIZACION_REVISION).get(0);
+        assertEquals(RegistroNotificador.Destino.TECNICOS, aviso.destino());
+        assertTrue(aviso.mensaje().contains("Se mojó"));
+    }
+
+    @Test
+    void unaCotizacionYaPreciadaNoAvisaDeRevision() {
+        catalogoConPantalla();
+
+        servicio.crear(clienteUsuario, pedido("cambio de pantalla"));
+
+        assertTrue(notificador.avisos.isEmpty());
+    }
+
+    @Test
+    void alAprobarseUnaCotizacionSeAvisaAlTecnicoConElCodigoDeLaOrden() {
+        cotizacion(1L, EstadoCotizacion.COTIZADA, 10L);
+        capturarOrden();
+        when(historial.save(any(OrdenEstadoHistorial.class))).thenAnswer(i -> i.getArgument(0));
+
+        var r = servicio.responder(clienteUsuario, 1L, new RespuestaCotizacionRequest(AccionCotizacion.APROBAR));
+
+        var aviso = notificador.de(TipoNotificacion.COTIZACION_APROBADA).get(0);
+        assertEquals(RegistroNotificador.Destino.TECNICOS, aviso.destino());
+        assertTrue(aviso.mensaje().contains(r.codigoSeguimiento()));
+        assertEquals("/taller/reparaciones/99", aviso.enlace());
+    }
+
+    @Test
+    void alRechazarUnaCotizacionNoSeAvisaNada() {
+        cotizacion(1L, EstadoCotizacion.COTIZADA, 10L);
+        servicio.responder(clienteUsuario, 1L, new RespuestaCotizacionRequest(AccionCotizacion.RECHAZAR));
+        assertTrue(notificador.avisos.isEmpty());
     }
 }

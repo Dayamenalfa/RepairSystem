@@ -7,6 +7,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.repairsystem.api.presentation.dto.OrdenDtos.CrearOrdenRequest;
+import com.repairsystem.api.presentation.dto.OrdenDtos.CambiarEstadoRequest;
+import com.repairsystem.api.domain.TipoNotificacion;
 import com.repairsystem.api.domain.Cliente;
 import com.repairsystem.api.domain.ConfiguracionTaller;
 import com.repairsystem.api.domain.EstadoOrden;
@@ -49,11 +52,14 @@ class OrdenServiceAprobacionTest {
     private final TecnicoRepository tecnicos = mock(TecnicoRepository.class);
     private final ConfiguracionService configuracion = new ConfiguracionService(configuraciones, tecnicos);
     private final AgendaService agenda = new AgendaService(ordenes, configuracion);
+    private final RegistroNotificador notificador = new RegistroNotificador();
+    private final DispositivoRepository dispositivos = mock(DispositivoRepository.class);
+    private final ClienteRepository clientes = mock(ClienteRepository.class);
     private final OrdenService servicio = new OrdenService(
-            ordenes, mock(OrdenBusquedaRepository.class), historial, mock(DispositivoRepository.class),
-            mock(ClienteRepository.class), tecnicos, mock(UsuarioRepository.class),
+            ordenes, mock(OrdenBusquedaRepository.class), historial, dispositivos,
+            clientes, tecnicos, mock(UsuarioRepository.class),
             new CodigoSeguimientoGenerator(), mock(MaterialOrdenRepository.class), mock(PagoRepository.class),
-            mock(ResenaRepository.class), agenda);
+            mock(ResenaRepository.class), agenda, notificador);
 
     private final AuthenticatedUser clienteUsuario = new AuthenticatedUser(10L, "c@demo.com", Rol.CLIENTE);
     private final Cliente cliente = TestDatos.cliente(5L, 10L);
@@ -166,5 +172,83 @@ class OrdenServiceAprobacionTest {
         orden(EstadoOrden.CANCELADO);
         assertEquals(HttpStatus.CONFLICT, estadoDe(() ->
                 servicio.ajustarCostos(7L, new AjustarCostosRequest(BigDecimal.ONE, null))));
+    }
+
+    // ---- avisos automáticos ----
+
+    private final AuthenticatedUser tecnicoUsuario = new AuthenticatedUser(20L, "t@demo.com", Rol.TECNICO);
+
+    @Test
+    void alCambiarElEstadoSeAvisaAlClienteDeLaOrden() {
+        orden(EstadoOrden.EN_REPARACION);
+
+        servicio.cambiarEstado(tecnicoUsuario, 7L, new CambiarEstadoRequest(EstadoOrden.REPARADO, null, null));
+
+        var avisos = notificador.de(TipoNotificacion.ORDEN_ESTADO);
+        assertEquals(1, avisos.size());
+        assertEquals(RegistroNotificador.Destino.USUARIO, avisos.get(0).destino());
+        assertEquals(10L, avisos.get(0).usuarioId());
+        assertEquals("/cliente/reparaciones/7", avisos.get(0).enlace());
+        assertTrue(avisos.get(0).mensaje().contains("Samsung Galaxy A54"));
+        assertTrue(avisos.get(0).mensaje().contains("reparado y listo para entrega"));
+    }
+
+    @Test
+    void alPasarAEsperandoAprobacionSeLePideAlClienteQueRespondaDeManeraDestacada() {
+        orden(EstadoOrden.EN_DIAGNOSTICO);
+
+        servicio.cambiarEstado(tecnicoUsuario, 7L, new CambiarEstadoRequest(EstadoOrden.ESPERANDO_APROBACION, "Falla la placa", null));
+
+        var aviso = notificador.de(TipoNotificacion.ORDEN_ESTADO).get(0);
+        assertEquals("Tu reparación necesita tu aprobación", aviso.titulo());
+    }
+
+    @Test
+    void siElCambioDeEstadoNoEsValidoNoSeAvisaNada() {
+        orden(EstadoOrden.ENTREGADO);
+        assertEquals(HttpStatus.CONFLICT, estadoDe(() ->
+                servicio.cambiarEstado(tecnicoUsuario, 7L, new CambiarEstadoRequest(EstadoOrden.EN_REPARACION, null, null))));
+        assertTrue(notificador.avisos.isEmpty());
+    }
+
+    @Test
+    void cuandoElClienteApruebaOrechazaSeAvisaAlTecnico() {
+        orden(EstadoOrden.ESPERANDO_APROBACION);
+        servicio.responderAprobacion(clienteUsuario, 7L, new RespuestaOrdenRequest(AccionAprobacion.APROBAR, null));
+
+        var aviso = notificador.de(TipoNotificacion.ORDEN_RESPUESTA).get(0);
+        assertEquals(RegistroNotificador.Destino.TECNICOS, aviso.destino());
+        assertEquals("El cliente aprobó la reparación", aviso.titulo());
+        assertEquals("/taller/reparaciones/7", aviso.enlace());
+
+        orden(EstadoOrden.ESPERANDO_APROBACION);
+        servicio.responderAprobacion(clienteUsuario, 7L, new RespuestaOrdenRequest(AccionAprobacion.RECHAZAR, "Muy caro"));
+        assertEquals("El cliente no aprobó la reparación", notificador.de(TipoNotificacion.ORDEN_RESPUESTA).get(1).titulo());
+    }
+
+    @Test
+    void siElClienteNoPuedeResponderNoSeAvisaAlTecnico() {
+        orden(EstadoOrden.EN_REPARACION);
+        estadoDe(() -> servicio.responderAprobacion(clienteUsuario, 7L,
+                new RespuestaOrdenRequest(AccionAprobacion.APROBAR, null)));
+        assertTrue(notificador.avisos.isEmpty());
+    }
+
+    @Test
+    void alRecibirUnEquipoSeAvisaAlClienteConSuCodigoDeSeguimiento() {
+        var tecnico = new Tecnico();
+        tecnico.setId(1L);
+        when(tecnicos.findByUsuarioId(20L)).thenReturn(Optional.of(tecnico));
+        when(clientes.findById(5L)).thenReturn(Optional.of(cliente));
+        OrdenReparacion modelo = TestDatos.orden(7, cliente, EstadoOrden.RECIBIDO, Prioridad.NORMAL, "0");
+        var dispositivo = modelo.getDispositivo();
+        when(dispositivos.findById(70L)).thenReturn(Optional.of(dispositivo));
+        when(ordenes.save(any(OrdenReparacion.class))).thenAnswer(i -> i.getArgument(0));
+
+        var r = servicio.crear(tecnicoUsuario, new CrearOrdenRequest(5L, 70L, "No enciende", null, null, null));
+
+        var aviso = notificador.de(TipoNotificacion.ORDEN_CREADA).get(0);
+        assertEquals(10L, aviso.usuarioId());
+        assertTrue(aviso.mensaje().contains(r.codigoSeguimiento()));
     }
 }

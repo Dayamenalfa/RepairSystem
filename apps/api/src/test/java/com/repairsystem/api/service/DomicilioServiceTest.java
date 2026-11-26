@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.repairsystem.api.domain.TipoNotificacion;
 import com.repairsystem.api.domain.Cliente;
 import com.repairsystem.api.domain.ConfiguracionTaller;
 import com.repairsystem.api.domain.EstadoDomicilio;
@@ -43,7 +44,9 @@ class DomicilioServiceTest {
     private final ConfiguracionTallerRepository configuraciones = mock(ConfiguracionTallerRepository.class);
     private final TecnicoRepository tecnicos = mock(TecnicoRepository.class);
     private final ConfiguracionService configuracion = new ConfiguracionService(configuraciones, tecnicos);
-    private final DomicilioService servicio = new DomicilioService(domicilios, clientes, ordenes, configuracion);
+    private final RegistroNotificador notificador = new RegistroNotificador();
+    private final DomicilioService servicio =
+            new DomicilioService(domicilios, clientes, ordenes, configuracion, notificador);
 
     private final AuthenticatedUser clienteUsuario = new AuthenticatedUser(10L, "c@demo.com", Rol.CLIENTE);
     private final AuthenticatedUser tecnicoUsuario = new AuthenticatedUser(20L, "t@demo.com", Rol.TECNICO);
@@ -259,5 +262,48 @@ class DomicilioServiceTest {
                 () -> servicio.cambiarEstado(tecnicoUsuario, 1L, estado(EstadoDomicilio.ENTREGADA, null)));
         assertEstado(HttpStatus.CONFLICT,
                 () -> servicio.cambiarEstado(tecnicoUsuario, 1L, estado(EstadoDomicilio.CONFIRMADA, null)));
+    }
+
+    // ---- avisos automáticos ----
+
+    @Test
+    void unaSolicitudNuevaAvisaAlTecnico() {
+        servicio.crear(clienteUsuario, pedido(TipoDomicilio.RECOGIDA, null));
+
+        var aviso = notificador.de(TipoNotificacion.DOMICILIO_NUEVO).get(0);
+        assertEquals(RegistroNotificador.Destino.TECNICOS, aviso.destino());
+        assertEquals("/taller/domicilios", aviso.enlace());
+        assertTrue(aviso.mensaje().contains("Carlos Demo"));
+    }
+
+    @Test
+    void cuandoElTecnicoAvanzaLaSolicitudSeAvisaAlCliente() {
+        solicitud(EstadoDomicilio.PENDIENTE, TipoDomicilio.RECOGIDA, 10L);
+
+        servicio.cambiarEstado(tecnicoUsuario, 1L, estado(EstadoDomicilio.CONFIRMADA, null));
+
+        var aviso = notificador.de(TipoNotificacion.DOMICILIO_ESTADO).get(0);
+        assertEquals(RegistroNotificador.Destino.USUARIO, aviso.destino());
+        assertEquals(10L, aviso.usuarioId());
+        assertEquals("/cliente/domicilio", aviso.enlace());
+    }
+
+    @Test
+    void cuandoElClienteCancelaSeAvisaAlTecnicoConElMotivo() {
+        solicitud(EstadoDomicilio.PENDIENTE, TipoDomicilio.RECOGIDA, 10L);
+
+        servicio.cambiarEstado(clienteUsuario, 1L, estado(EstadoDomicilio.CANCELADA, "Ya lo llevé yo"));
+
+        var aviso = notificador.de(TipoNotificacion.DOMICILIO_ESTADO).get(0);
+        assertEquals(RegistroNotificador.Destino.TECNICOS, aviso.destino());
+        assertTrue(aviso.mensaje().contains("Ya lo llevé yo"));
+    }
+
+    @Test
+    void siElCambioNoEsValidoNoSeAvisaNada() {
+        solicitud(EstadoDomicilio.PENDIENTE, TipoDomicilio.RECOGIDA, 10L);
+        assertEstado(HttpStatus.CONFLICT,
+                () -> servicio.cambiarEstado(tecnicoUsuario, 1L, estado(EstadoDomicilio.RECOGIDA, null)));
+        assertTrue(notificador.avisos.isEmpty());
     }
 }

@@ -1,6 +1,8 @@
 package com.repairsystem.api.repository;
 
 import com.repairsystem.api.domain.Cliente;
+import com.repairsystem.api.domain.EstadoUsuario;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -13,6 +15,10 @@ public interface ClienteRepository extends JpaRepository<Cliente, Long> {
     boolean existsByDocumento(String documento);
 
     Optional<Cliente> findByUsuarioId(Long usuarioId);
+
+    /** Ids de usuario de los clientes con cuenta en el estado indicado (para avisos a todos). */
+    @Query("select c.usuario.id from Cliente c where c.usuario.estado = :estado")
+    List<Long> idsDeUsuario(@Param("estado") EstadoUsuario estado);
 
     /** Busca por nombre, apellido, documento o correo. El parámetro llega ya en minúsculas y con %. */
     @Query("""

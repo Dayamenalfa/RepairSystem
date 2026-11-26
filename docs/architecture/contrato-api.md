@@ -138,10 +138,10 @@ Transiciones de estado permitidas: `RECIBIDO → EN_DIAGNOSTICO → ESPERANDO_AP
 
 | Método | Ruta | Rol | Descripción |
 |--------|------|-----|-------------|
-| GET | `/api/noticias` | Cliente, Técnico | Cliente: solo vigentes |
+| GET | `/api/noticias` | Cliente, Técnico | Arreglo. Cliente: solo vigentes. Técnico: todas las no borradas |
 | POST / PUT / DELETE | `/api/noticias`, `/api/noticias/{id}` | Técnico | Administra |
-| GET | `/api/tienda/marcas` | Cliente, Técnico | Marcas con cantidad de enlaces |
-| GET | `/api/tienda/enlaces` | Cliente, Técnico | Filtros: `marca`, `modelo`, `categoria`, `q` |
+| GET | `/api/tienda/marcas` | Cliente, Técnico | Arreglo `{ marca, cantidad }` |
+| GET | `/api/tienda/enlaces` | Cliente, Técnico | Arreglo. Filtros opcionales: `marca`, `modelo`, `categoria`, `q` |
 | POST / PUT / DELETE | `/api/tienda/enlaces`, `/api/tienda/enlaces/{id}` | Técnico | Administra |
 
 ## Reseñas, materiales y estadísticas (RF-015, RF-016, RF-017)
@@ -163,10 +163,10 @@ Transiciones de estado permitidas: `RECIBIDO → EN_DIAGNOSTICO → ESPERANDO_AP
 
 | Método | Ruta | Rol | Descripción |
 |--------|------|-----|-------------|
-| GET | `/api/notificaciones` | Todos | Paginado, con `soloNoLeidas` |
+| GET | `/api/notificaciones` | Todos | Paginado, con `soloNoLeidas` (por defecto `false`) |
 | PATCH | `/api/notificaciones/{id}/leida` | Todos | Marca una |
-| PATCH | `/api/notificaciones/leidas` | Todos | Marca todas |
-| GET / PUT | `/api/notificaciones/preferencias` | Todos | Canales activos (`APP`, `CORREO`, `TELEGRAM`) |
+| PATCH | `/api/notificaciones/leidas` | Todos | Marca todas. `204` |
+| GET / PUT | `/api/notificaciones/preferencias` | Todos | Arreglo de canales (`APP`, `CORREO`, `TELEGRAM`) |
 
 ## Cuerpos de petición y respuestas de dispositivos y órdenes
 
@@ -299,3 +299,64 @@ El detalle de la orden (`GET /api/ordenes/{id}`) ya trae `materiales` y `pagos` 
 | `PATCH /api/ordenes/{id}/costos` (técnico) | `{ horasEstimadas?, costoManoObra? }` → detalle de la orden. Debe venir al menos uno (`400`); ninguno puede ser negativo; `409` si la orden está `ENTREGADO` o `CANCELADO`. Cambiar las horas reacomoda la agenda |
 
 Flujo típico de un costo extra: el técnico diagnostica, ajusta `costoManoObra` y horas con `PATCH .../costos`, pasa la orden a `ESPERANDO_APROBACION` (con una `nota` que explique el cambio) y el cliente responde con `PATCH .../respuesta`.
+
+## Noticias, tienda y notificaciones (RF-013, RF-014, RF-019)
+
+### Noticias
+
+| Petición | Cuerpo / respuesta |
+|----------|--------------------|
+| `GET /api/noticias` (cliente, técnico) | Arreglo de `Noticia` = `{ id, titulo, texto, enlace, imagenUrl, publicadaDesde, vigenteHasta, vigente }`, de la más reciente a la más antigua. **Cliente:** solo las vigentes, máximo 50. **Técnico:** todas las que no ha borrado (también las vencidas), máximo 100; `vigente` indica si hoy las ve el cliente |
+| `POST /api/noticias` (técnico) | `{ titulo (3-150), texto (máx. 1000), enlace?, imagenUrl?, vigenteHasta? }` → `201` `Noticia` |
+| `PUT /api/noticias/{id}` (técnico) | Mismo cuerpo → `Noticia`. Conserva la fecha de publicación. `404` si no existe o ya fue borrada |
+| `DELETE /api/noticias/{id}` (técnico) | `204`. Solo la desactiva (deja de verse) |
+
+- `enlace` e `imagenUrl` son opcionales y, si vienen, deben empezar por `http://` o `https://` (`400` si no). Un texto vacío se trata como "sin enlace".
+- `vigenteHasta` debe ser una fecha futura (`400` si no). Sin ella, la noticia no vence.
+- Una noticia es **vigente** si no está borrada, ya se publicó y su `vigenteHasta` no pasó.
+- Al crear una noticia, todos los clientes con cuenta activa reciben una notificación `NOTICIA`.
+
+### Tienda
+
+| Petición | Cuerpo / respuesta |
+|----------|--------------------|
+| `GET /api/tienda/marcas` | Arreglo `[{ marca, cantidad }]` ordenado por nombre. `Samsung` y `samsung` cuentan como la misma marca |
+| `GET /api/tienda/enlaces?marca&modelo&categoria&q` | Arreglo de `EnlaceTienda` = `{ id, marca, modelo, categoria, nombre, url, tienda }`, ordenado por marca y nombre. Todos los filtros son opcionales |
+| `POST /api/tienda/enlaces` (técnico) | `{ marca, modelo?, categoria, nombre, url, tienda }` → `201` `EnlaceTienda` |
+| `PUT /api/tienda/enlaces/{id}` (técnico) | Mismo cuerpo → `EnlaceTienda`. `404` si no existe o fue borrado |
+| `DELETE /api/tienda/enlaces/{id}` (técnico) | `204`. Solo lo desactiva |
+
+- `categoria`: `CONTROLES`, `CABLES`, `CABEZALES`, `KITS_LIMPIEZA`, `PANTALLAS`, `BATERIAS` u `OTROS`.
+- Los filtros no distinguen mayúsculas. `modelo` devuelve los enlaces de ese modelo **y** los generales de la marca (los que no tienen modelo). `q` busca en nombre, marca, modelo y tienda.
+- `url` debe empezar por `http://` o `https://` y no llevar espacios (`400` si no). El frontend la abre en otra pestaña con `rel="noopener noreferrer"`.
+
+### Notificaciones
+
+`Notificacion` = `{ id, tipo, titulo, mensaje, enlaceInterno, leida, fecha }`, de la más reciente a la más antigua. `enlaceInterno` es una ruta del frontend (por ejemplo `/cliente/reparaciones/7`) o `null`.
+
+| Petición | Respuesta |
+|----------|-----------|
+| `GET /api/notificaciones?soloNoLeidas=false&page&size` | `Page<Notificacion>` de la persona que consulta. **Contador de la campana:** `?soloNoLeidas=true&size=1` y leer `totalElements` |
+| `PATCH /api/notificaciones/{id}/leida` | `Notificacion` marcada como leída. `404` si no es suya |
+| `PATCH /api/notificaciones/leidas` | `204`. Marca como leídas todas las suyas |
+| `GET /api/notificaciones/preferencias` | Siempre 3 filas, en este orden: `[{ canal: 'APP', activo, telegramChatId }, { canal: 'CORREO', ... }, { canal: 'TELEGRAM', ... }]`. Sin nada guardado: `APP` activo, los otros apagados |
+| `PUT /api/notificaciones/preferencias` | Cuerpo: arreglo `[{ canal, activo, telegramChatId? }]` con los canales que cambian (los demás se quedan igual). Responde las 3 filas |
+
+- Para activar `TELEGRAM` hace falta un `telegramChatId` numérico (puede ser negativo); si ya había uno guardado y no se envía otro, se conserva. `400` si falta, si hay canales repetidos o si falta `canal` o `activo`.
+- **Hoy solo se entrega el canal `APP`** (la campana). `CORREO` y `TELEGRAM` se guardan como preferencia para cuando existan esos envíos. Si alguien apaga `APP`, deja de recibir avisos en la campana.
+
+**Tipos y cuándo se generan**
+
+| `tipo` | Para quién | Cuándo |
+|--------|-----------|--------|
+| `ORDEN_CREADA` | Cliente | El técnico registra la recepción de su equipo |
+| `ORDEN_ESTADO` | Cliente | El técnico cambia el estado de su orden (con `ESPERANDO_APROBACION` el título pide su aprobación) |
+| `ORDEN_RESPUESTA` | Técnico | El cliente aprueba o rechaza una orden en `ESPERANDO_APROBACION` |
+| `COTIZACION_REVISION` | Técnico | Un cliente pide una cotización que no está en el catálogo |
+| `COTIZACION_APROBADA` | Técnico | Un cliente aprueba una cotización (se crea la orden) |
+| `DOMICILIO_NUEVO` | Técnico | Un cliente pide una recogida o entrega |
+| `DOMICILIO_ESTADO` | Cliente / técnico | El técnico avanza la solicitud (aviso al cliente) o el cliente la cancela (aviso al técnico) |
+| `RESENA_NUEVA` | Técnico | Un cliente deja una reseña |
+| `STOCK_BAJO` | Técnico | Un material baja hasta su stock mínimo o menos (una sola vez al cruzar el mínimo) |
+| `NOTICIA` | Todos los clientes | El técnico publica una noticia |
+

@@ -8,6 +8,7 @@ import com.repairsystem.api.domain.OrdenReparacion;
 import com.repairsystem.api.domain.Rol;
 import com.repairsystem.api.domain.SolicitudDomicilio;
 import com.repairsystem.api.domain.TipoDomicilio;
+import com.repairsystem.api.domain.TipoNotificacion;
 import com.repairsystem.api.presentation.dto.DomicilioDtos.CambiarEstadoDomicilioRequest;
 import com.repairsystem.api.presentation.dto.DomicilioDtos.CrearDomicilioRequest;
 import com.repairsystem.api.presentation.dto.DomicilioDtos.DomicilioResponse;
@@ -35,14 +36,16 @@ public class DomicilioService {
     private final ClienteRepository clientes;
     private final OrdenReparacionRepository ordenes;
     private final ConfiguracionService configuracion;
+    private final Notificador notificador;
 
     public DomicilioService(
             SolicitudDomicilioRepository domicilios, ClienteRepository clientes,
-            OrdenReparacionRepository ordenes, ConfiguracionService configuracion) {
+            OrdenReparacionRepository ordenes, ConfiguracionService configuracion, Notificador notificador) {
         this.domicilios = domicilios;
         this.clientes = clientes;
         this.ordenes = ordenes;
         this.configuracion = configuracion;
+        this.notificador = notificador;
     }
 
     @Transactional
@@ -74,6 +77,11 @@ public class DomicilioService {
         s = domicilios.save(s);
         // El número de la solicitud solo existe después de guardar, y va dentro del mensaje.
         s.setWhatsappUrl(WhatsAppEnlace.url(destino, mensaje(s, cliente)));
+        var u = cliente.getUsuario();
+        notificador.aTecnicos(TipoNotificacion.DOMICILIO_NUEVO, "Nueva solicitud de " + nombre(s.getTipo()),
+                u.getNombres() + " " + u.getApellidos() + " pidió una " + nombre(s.getTipo()) + " a domicilio en "
+                        + s.getDireccion() + ".",
+                "/taller/domicilios");
         return DomicilioResponse.de(s);
     }
 
@@ -103,8 +111,17 @@ public class DomicilioService {
                 throw new ApiException(HttpStatus.NOT_FOUND, "Solicitud de domicilio no encontrada");
             }
             cancelar(s, r);
+            var u = s.getCliente().getUsuario();
+            notificador.aTecnicos(TipoNotificacion.DOMICILIO_ESTADO, "Solicitud de domicilio cancelada",
+                    u.getNombres() + " " + u.getApellidos() + " canceló su " + nombre(s.getTipo()) + ". Motivo: "
+                            + s.getMotivoCancelacion(),
+                    "/taller/domicilios");
         } else {
             avanzar(s, r.estado());
+            notificador.aUsuario(s.getCliente().getUsuario().getId(), TipoNotificacion.DOMICILIO_ESTADO,
+                    "Tu " + nombre(s.getTipo()) + " a domicilio avanzó",
+                    "Tu solicitud de " + nombre(s.getTipo()) + " ahora está " + etiqueta(s.getEstado()) + ".",
+                    "/cliente/domicilio");
         }
         return DomicilioResponse.de(s);
     }
@@ -217,6 +234,16 @@ public class DomicilioService {
 
     private static LocalDate hoy() {
         return LocalDate.now(PlanificadorEntrega.ZONA);
+    }
+
+    private static String etiqueta(EstadoDomicilio estado) {
+        return switch (estado) {
+            case PENDIENTE -> "pendiente";
+            case CONFIRMADA -> "confirmada";
+            case RECOGIDA -> "recogida: ya tenemos tu equipo";
+            case ENTREGADA -> "entregada";
+            case CANCELADA -> "cancelada";
+        };
     }
 
     private static String nombre(TipoDomicilio tipo) {

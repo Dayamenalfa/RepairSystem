@@ -8,6 +8,7 @@ import com.repairsystem.api.domain.OrdenReparacion;
 import com.repairsystem.api.domain.Prioridad;
 import com.repairsystem.api.domain.Rol;
 import com.repairsystem.api.domain.Tecnico;
+import com.repairsystem.api.domain.TipoNotificacion;
 import com.repairsystem.api.presentation.dto.DispositivoDtos.DispositivoResponse;
 import com.repairsystem.api.presentation.dto.OrdenDtos.AccionAprobacion;
 import com.repairsystem.api.presentation.dto.OrdenDtos.AjustarCostosRequest;
@@ -63,6 +64,7 @@ public class OrdenService {
     private final PagoRepository pagos;
     private final ResenaRepository resenas;
     private final AgendaService agenda;
+    private final Notificador notificador;
 
     public OrdenService(
             OrdenReparacionRepository ordenes,
@@ -76,7 +78,8 @@ public class OrdenService {
             MaterialOrdenRepository materialesOrden,
             PagoRepository pagos,
             ResenaRepository resenas,
-            AgendaService agenda) {
+            AgendaService agenda,
+            Notificador notificador) {
         this.ordenes = ordenes;
         this.busqueda = busqueda;
         this.historial = historial;
@@ -89,6 +92,7 @@ public class OrdenService {
         this.pagos = pagos;
         this.resenas = resenas;
         this.agenda = agenda;
+        this.notificador = notificador;
     }
 
     @Transactional(readOnly = true)
@@ -134,6 +138,11 @@ public class OrdenService {
         ordenes.save(o);
         registrar(o, EstadoOrden.RECIBIDO, "Equipo recibido en el taller", usuario.id());
         agenda.replanificar();
+        notificador.aUsuario(cliente.getUsuario().getId(), TipoNotificacion.ORDEN_CREADA,
+                "Recibimos tu equipo",
+                "Tu " + TextosNotificacion.equipo(dispositivo) + " ya está en el taller. Código de seguimiento: "
+                        + o.getCodigoSeguimiento() + ".",
+                enlaceCliente(o));
         return aDetalle(o);
     }
 
@@ -154,6 +163,7 @@ public class OrdenService {
         }
         registrar(o, destino, r.nota(), usuario.id());
         agenda.replanificar();
+        avisarCambioDeEstado(o);
         return aDetalle(o);
     }
 
@@ -184,6 +194,13 @@ public class OrdenService {
             registrar(o, EstadoOrden.CANCELADO, "El cliente no aprobó la reparación" + motivo, usuario.id());
         }
         agenda.replanificar();
+        var cliente = o.getDispositivo().getCliente().getUsuario();
+        boolean aprobo = r.accion() == AccionAprobacion.APROBAR;
+        notificador.aTecnicos(TipoNotificacion.ORDEN_RESPUESTA,
+                aprobo ? "El cliente aprobó la reparación" : "El cliente no aprobó la reparación",
+                cliente.getNombres() + " " + cliente.getApellidos() + (aprobo ? " aprobó continuar con su " : " canceló su ")
+                        + TextosNotificacion.equipo(o.getDispositivo()) + " (" + o.getCodigoSeguimiento() + ").",
+                "/taller/reparaciones/" + o.getId());
         return aDetalle(o);
     }
 
@@ -228,6 +245,21 @@ public class OrdenService {
             throw noEncontrada();
         }
         return o;
+    }
+
+    private static String enlaceCliente(OrdenReparacion o) {
+        return "/cliente/reparaciones/" + o.getId();
+    }
+
+    private void avisarCambioDeEstado(OrdenReparacion o) {
+        String equipo = TextosNotificacion.equipo(o.getDispositivo());
+        boolean pideAprobacion = o.getEstado() == EstadoOrden.ESPERANDO_APROBACION;
+        notificador.aUsuario(o.getDispositivo().getCliente().getUsuario().getId(), TipoNotificacion.ORDEN_ESTADO,
+                pideAprobacion ? "Tu reparación necesita tu aprobación" : "Tu reparación cambió de estado",
+                pideAprobacion
+                        ? "Revisa lo que encontramos en tu " + equipo + " y cuéntanos si continuamos."
+                        : "Tu " + equipo + " ahora está " + TextosNotificacion.estado(o.getEstado()) + ".",
+                enlaceCliente(o));
     }
 
     private void registrar(OrdenReparacion orden, EstadoOrden estado, String nota, Long usuarioId) {

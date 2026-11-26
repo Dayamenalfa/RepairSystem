@@ -15,6 +15,7 @@ import com.repairsystem.api.domain.Rol;
 import com.repairsystem.api.domain.ServicioCatalogo;
 import com.repairsystem.api.domain.Tecnico;
 import com.repairsystem.api.domain.TipoDispositivo;
+import com.repairsystem.api.domain.TipoNotificacion;
 import com.repairsystem.api.presentation.dto.CotizacionDtos.AccionCotizacion;
 import com.repairsystem.api.presentation.dto.CotizacionDtos.AjustarCotizacionRequest;
 import com.repairsystem.api.presentation.dto.CotizacionDtos.CotizacionResponse;
@@ -70,6 +71,7 @@ public class CotizacionService {
     private final CodigoSeguimientoGenerator generador;
     private final ConfiguracionService configuracion;
     private final AgendaService agenda;
+    private final Notificador notificador;
 
     public CotizacionService(
             CotizacionRepository cotizaciones,
@@ -82,7 +84,8 @@ public class CotizacionService {
             UsuarioRepository usuarios,
             CodigoSeguimientoGenerator generador,
             ConfiguracionService configuracion,
-            AgendaService agenda) {
+            AgendaService agenda,
+            Notificador notificador) {
         this.cotizaciones = cotizaciones;
         this.clientes = clientes;
         this.dispositivos = dispositivos;
@@ -94,6 +97,7 @@ public class CotizacionService {
         this.generador = generador;
         this.configuracion = configuracion;
         this.agenda = agenda;
+        this.notificador = notificador;
     }
 
     // ---- consultas ----
@@ -180,7 +184,15 @@ public class CotizacionService {
         } else {
             c.setEstado(EstadoCotizacion.PENDIENTE_REVISION);
         }
-        return aRespuesta(cotizaciones.save(c));
+        Cotizacion guardada = cotizaciones.save(c);
+        if (guardada.getEstado() == EstadoCotizacion.PENDIENTE_REVISION) {
+            var u = cliente.getUsuario();
+            notificador.aTecnicos(TipoNotificacion.COTIZACION_REVISION, "Cotización por revisar",
+                    u.getNombres() + " " + u.getApellidos() + " pidió cotizar «" + guardada.getProblema() + "» de su "
+                            + guardada.getMarca() + " " + guardada.getModelo() + ", que no está en el catálogo.",
+                    null);
+        }
+        return aRespuesta(guardada);
     }
 
     @Transactional
@@ -280,6 +292,11 @@ public class CotizacionService {
         historial.save(h);
 
         c.setEstado(EstadoCotizacion.APROBADA);
+        var u = c.getCliente().getUsuario();
+        notificador.aTecnicos(TipoNotificacion.COTIZACION_APROBADA, "Cotización aprobada",
+                u.getNombres() + " " + u.getApellidos() + " aprobó la cotización de su " + c.getMarca() + " "
+                        + c.getModelo() + ". Se creó la reparación " + o.getCodigoSeguimiento() + ".",
+                "/taller/reparaciones/" + o.getId());
         return CotizacionResponse.de(c, o.getId(), o.getCodigoSeguimiento());
     }
 

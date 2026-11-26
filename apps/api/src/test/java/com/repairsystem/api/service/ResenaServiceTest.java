@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.repairsystem.api.domain.TipoNotificacion;
 import com.repairsystem.api.domain.Cliente;
 import com.repairsystem.api.domain.EstadoOrden;
 import com.repairsystem.api.domain.OrdenReparacion;
@@ -29,7 +30,8 @@ class ResenaServiceTest {
 
     private final ResenaRepository resenas = mock(ResenaRepository.class);
     private final OrdenReparacionRepository ordenes = mock(OrdenReparacionRepository.class);
-    private final ResenaService servicio = new ResenaService(resenas, ordenes);
+    private final RegistroNotificador notificador = new RegistroNotificador();
+    private final ResenaService servicio = new ResenaService(resenas, ordenes, notificador);
 
     private final AuthenticatedUser clienteUsuario = new AuthenticatedUser(10L, "c@demo.com", Rol.CLIENTE);
     private final Cliente cliente = TestDatos.cliente(5L, 10L);
@@ -129,5 +131,24 @@ class ResenaServiceTest {
     @Test
     void elDetalleDeUnaOrdenSinResenaDevuelveNulo() {
         assertNull(servicio.deOrden(7L));
+    }
+
+    @Test
+    void unaResenaNuevaAvisaAlTecnico() {
+        orden(EstadoOrden.ENTREGADO);
+
+        servicio.crear(clienteUsuario, 7L, resena(4, null));
+
+        var aviso = notificador.de(TipoNotificacion.RESENA_NUEVA).get(0);
+        assertEquals(RegistroNotificador.Destino.TECNICOS, aviso.destino());
+        assertEquals("Nueva reseña: 4 de 5", aviso.titulo());
+        assertEquals("/taller/resenas", aviso.enlace());
+    }
+
+    @Test
+    void siLaResenaNoSePuedeCrearNoSeAvisa() {
+        orden(EstadoOrden.REPARADO);
+        estadoDe(() -> servicio.crear(clienteUsuario, 7L, resena(5, null)));
+        assertTrue(notificador.avisos.isEmpty());
     }
 }
