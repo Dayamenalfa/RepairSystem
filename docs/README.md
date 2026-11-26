@@ -9,7 +9,7 @@
 | **Programa** | Ingeniería de Sistemas |
 | **Asignatura** | Programación Web |
 | **Autores** | Miguel Castilla · Javier Fernandez · Dayanna Mendoza |
-| **Versión** | 0.2 |
+| **Versión** | 0.3 |
 
 ---
 
@@ -26,19 +26,19 @@
 | Documento | Estado |
 |-----------|--------|
 | [Matriz de requerimientos (RF-001 a RF-020 y RNF)](requirements/README.md) | Listo |
-| `requirements/RF-XXX-*.md` — un archivo por requerimiento, estilo iQFleet | Pendiente, por lotes |
+| [RF-001 a RF-020 y RNF-001](requirements/README.md#requerimientos-funcionales) — un archivo por requerimiento, estilo iQFleet | Listo |
 
 ### 3. Arquitectura
 | Documento | Estado |
 |-----------|--------|
-| [Modelo de datos](architecture/modelo-datos.md) | Listo (borrador) |
-| [Contrato de la API REST](architecture/contrato-api.md) | Listo (borrador) |
-| `architecture/overview.md` — capas del backend, flujo de petición | Pendiente |
+| [Modelo de datos](architecture/modelo-datos.md) | Listo |
+| [Contrato de la API REST](architecture/contrato-api.md) | Listo |
+| [Arquitectura general](architecture/overview.md) — capas del backend, flujo de petición | Listo |
 
 ### 4. Casos de uso
 | Documento | Estado |
 |-----------|--------|
-| `casos-de-uso/casos-de-uso.md` | Pendiente |
+| [Casos de uso](casos-de-uso/casos-de-uso.md) | Listo |
 
 ### 5. Estándares del equipo
 | Documento | Estado |
