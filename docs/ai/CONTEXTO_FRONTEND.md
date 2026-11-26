@@ -158,7 +158,16 @@ export interface Cotizacion {
   problema: string; descripcion?: string; costoMateriales: number; costoManoObra: number
   margenPorcentaje: number; total: number; horasEstimadas: number
   fechaEntregaEstimada?: string; vigenteHasta?: string
+  fechaCreacion: string; clienteNombre: string; dispositivoId?: number
+  ordenId?: number; codigoSeguimiento?: string   // solo si estado === 'APROBADA'
 }
+export interface CrearCotizacionRequest {
+  dispositivoId?: number   // si se envía, tipo/marca/modelo se toman del dispositivo
+  tipoDispositivo?: TipoDispositivo; marca?: string; modelo?: string
+  problema: string; descripcion?: string
+}
+export interface AjustarCotizacionRequest { horasEstimadas?: number; costoMateriales?: number; costoManoObra?: number; margenPorcentaje?: number }
+export interface RespuestaCotizacionRequest { accion: 'APROBAR' | 'RECHAZAR' }
 
 export interface Material {
   id: number; nombre: string; categoria: string; unidad: string
@@ -188,20 +197,36 @@ export interface Resena { id: number; ordenId: number; calificacion: number; com
 export interface Notificacion { id: number; tipo: string; titulo: string; mensaje: string; enlaceInterno?: string; leida: boolean; fecha: string }
 
 export interface ConfiguracionTaller {
-  tarifaHora: number; margenPorcentaje: number; horasPorDia: number
-  horaInicio: string; horaFin: string; diasLaborales: string[]
-  telefonoWhatsapp: string; mensajeriaNombre: string; mensajeriaWhatsapp: string; garantiaDiasPorDefecto: number
+  tarifaHora: number | null; margenPorcentaje: number | null   // null cuando lo consulta un CLIENTE
+  horasPorDia: number
+  horaInicio: string; horaFin: string          // 'HH:mm'
+  diasLaborales: DiaLaboral[]
+  telefonoWhatsapp?: string; mensajeriaNombre?: string; mensajeriaWhatsapp?: string; garantiaDiasPorDefecto: number
 }
+export type DiaLaboral = 'LUN' | 'MAR' | 'MIE' | 'JUE' | 'VIE' | 'SAB' | 'DOM'
+// PUT /api/taller/configuracion: mismos campos, con tarifaHora y margenPorcentaje obligatorios (number)
 export interface ServicioCatalogo {
   id: number; tipoDispositivo: TipoDispositivo; marca: string; modelo?: string
-  problema: string; horasEstimadas: number; materiales: { materialId: number; cantidad: number }[]; activo: boolean
+  problema: string; horasEstimadas: number; activo: boolean
+  materiales: { materialId: number; nombre: string; cantidad: number; costoUnitario: number }[]
+  costoMateriales: number
+}
+export interface ServicioRequest {   // POST y PUT /api/servicios
+  tipoDispositivo: TipoDispositivo; marca: string; modelo?: string; problema: string
+  horasEstimadas: number; materiales?: { materialId: number; cantidad: number }[]; activo?: boolean
+}
+export interface OpcionesCatalogo {   // GET /api/catalogo/opciones
+  tipos: TipoDispositivo[]; marcas: string[]; modelosPorMarca: Record<string, string[]>; problemas: string[]
+  servicios: { id: number; tipoDispositivo: TipoDispositivo; marca: string; modelo?: string; problema: string }[]
 }
 export interface TecnicoPendiente { id: number; nombres: string; apellidos: string; email: string; nombreTaller: string; verificacion: Verificacion; certificadoUrl: string; fechaCarga: string }
 ```
 
 **Nota:** `GET /api/dispositivos` devuelve un arreglo `Dispositivo[]` (no paginado). Un técnico lo consulta con `?clienteId=`, y busca clientes con `GET /api/clientes?q=` (`Page<ClienteResumen>`).
 
-**Fórmula de cotización** (la calcula el backend; los mocks deben imitarla): `total = (costoMateriales + horasEstimadas × tarifaHora) × (1 + margenPorcentaje/100)`.
+**Fórmula de cotización** (la calcula el backend; los mocks deben imitarla): `total = (costoMateriales + horasEstimadas × tarifaHora) × (1 + margenPorcentaje/100)`, redondeado a 2 decimales.
+
+**Cotizaciones, resumen para los mocks** (detalle en `contrato-api.md`): `POST /api/cotizaciones` responde `COTIZADA` (con desglose, `fechaEntregaEstimada` y `vigenteHasta` a 7 días) si existe un servicio activo del catálogo con el mismo tipo, marca y problema, y si no `PENDIENTE_REVISION` con todo en 0 y sin fechas. `PATCH /api/cotizaciones/{id}/respuesta` con `APROBAR` solo vale si está `COTIZADA` y vigente (`409` si no), la pasa a `APROBADA` y responde con `ordenId` y `codigoSeguimiento`; `RECHAZAR` la pasa a `RECHAZADA`. `DELETE /api/servicios/{id}` desactiva (`204`).
 
 ## 6. Mocks (datos de prueba)
 
@@ -230,9 +255,9 @@ Toda lista maneja **carga** (skeleton), **vacío** (`EmptyState`) y **error**. T
 **Cliente**
 - `/cliente/inicio`: saludo, tarjetas de noticias/promociones del técnico, resumen de reparaciones en proceso y accesos rápidos.
 - `/cliente/reparaciones`: `Tabs` En proceso / Terminadas; tarjeta o fila con dispositivo, estado (`OrderStatusBadge`), progreso y fecha estimada.
-- `/cliente/reparaciones/:id`: `Timeline`, datos del dispositivo, costos, abonos y saldo, fotos, garantía; botón "Dejar reseña" (`Rating` + comentario) **solo si `ENTREGADO` y sin reseña**; botón de aprobar/rechazar cotización cuando el estado es `ESPERANDO_APROBACION`.
+- `/cliente/reparaciones/:id`: `Timeline`, datos del dispositivo, costos, abonos y saldo, fotos, garantía; botón "Dejar reseña" (`Rating` + comentario) **solo si `ENTREGADO` y sin reseña**; si la orden está `ESPERANDO_APROBACION` mostrar un aviso ("El taller espera tu confirmación; escríbenos por el chat"). **No hay botón de aprobar aquí:** la cotización se aprueba o rechaza en `/cliente/cotizar`.
 - `/cliente/dispositivos`: lista, crear, editar y desactivar (modal).
-- `/cliente/cotizar`: formulario paso a paso (dispositivo propio o nuevo → marca → modelo → problema o mantenimiento → descripción). Resultado: desglose (materiales, mano de obra, margen, total, fecha estimada) y botones "Aprobar" / "Rechazar". Si queda `PENDIENTE_REVISION`, mensaje de espera.
+- `/cliente/cotizar`: formulario paso a paso (dispositivo propio o nuevo → marca → modelo → problema o mantenimiento → descripción). Resultado: desglose (materiales, mano de obra, margen, total, fecha estimada, vigencia) y botones "Aprobar" / "Rechazar". Si queda `PENDIENTE_REVISION`, mensaje de espera. Debajo, la lista de "Mis cotizaciones" (`GET /api/cotizaciones`) con `CotizacionStatusBadge`; una `COTIZADA` permite aprobar o rechazar, y una `APROBADA` enlaza a la reparación (`ordenId`). Las opciones del formulario salen de `GET /api/catalogo/opciones`; si el cliente no encuentra su marca, modelo o problema, permitir escribirlo libremente.
 - `/cliente/domicilio`: lista de solicitudes y formulario (tipo recogida/entrega, orden, dirección, barrio, referencias, ventana horaria). Al crear, mostrar el botón "Enviar por WhatsApp" que abre `whatsappUrl` en pestaña nueva. Botón "Cancelar" con motivo mientras no esté `RECOGIDA`/`ENTREGADA`.
 - `/cliente/tienda`: una sección por marca (acordeón o pestañas), filtros por modelo y categoría, buscador; cada enlace se abre en pestaña nueva con `rel="noopener noreferrer"`.
 - `/cliente/chat`: conversación única con el técnico (burbujas con hora, campo de envío, no leídos).

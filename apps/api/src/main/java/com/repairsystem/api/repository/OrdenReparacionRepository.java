@@ -1,8 +1,13 @@
 package com.repairsystem.api.repository;
 
+import com.repairsystem.api.domain.EstadoOrden;
 import com.repairsystem.api.domain.OrdenReparacion;
+import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface OrdenReparacionRepository extends JpaRepository<OrdenReparacion, Long> {
 
@@ -11,4 +16,10 @@ public interface OrdenReparacionRepository extends JpaRepository<OrdenReparacion
     boolean existsByCodigoSeguimiento(String codigo);
 
     Optional<OrdenReparacion> findByCodigoSeguimiento(String codigo);
+
+    Optional<OrdenReparacion> findByCotizacionId(Long cotizacionId);
+
+    /** Suma de horas estimadas de las órdenes en los estados dados. Es null si no hay ninguna. */
+    @Query("select sum(o.horasEstimadas) from OrdenReparacion o where o.estado in :estados")
+    BigDecimal sumarHorasEstimadas(@Param("estados") Collection<EstadoOrden> estados);
 }
