@@ -34,6 +34,7 @@ Regla de dependencia: `presentation → service → repository → domain`. Un c
 | `V3` | domicilios, chat, noticias, tienda, reseñas, notificaciones |
 | `V4` | historial de estados de las órdenes (línea de tiempo) |
 | `V5` | intentos fallidos del código de recuperación de contraseña |
+| `V6` | tabla `archivo_almacenado` (fotos y certificados en producción) |
 
 ## 3. Autenticación y roles
 
@@ -63,9 +64,29 @@ En producción el administrador sale de las variables `ADMIN_EMAIL` y `ADMIN_PAS
 | `application-dev.properties` | Desarrollo local (base de datos Docker, secreto JWT de prueba, usuarios de prueba) |
 | `application-prod.properties` | Producción: todo por variables de entorno |
 
-Variables de producción: `SPRING_PROFILES_ACTIVE=prod`, `DATABASE_URL` (formato JDBC: `jdbc:postgresql://host:5432/base`), `DATABASE_USER`, `DATABASE_PASSWORD`, `JWT_SECRET` (mínimo 32 caracteres, aleatorio), `CORS_ORIGIN` (URL del frontend), `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `STORAGE_DIR`. Para que lleguen los correos de recuperación de contraseña: `BREVO_API_KEY` (llave de la API de una cuenta gratuita de Brevo) y `MAIL_FROM` (el remitente verificado en Brevo). Sin ellas la API funciona, pero los correos no salen.
+Variables de producción: `SPRING_PROFILES_ACTIVE=prod`, `DATABASE_URL` (formato JDBC: `jdbc:postgresql://host:5432/base`), `DATABASE_USER`, `DATABASE_PASSWORD`, `JWT_SECRET` (mínimo 32 caracteres, aleatorio), `CORS_ORIGIN` (URL del frontend), `ADMIN_EMAIL`, `ADMIN_PASSWORD` (debe cumplir las reglas de contraseña o la API no arranca), `STORAGE_DIR` (solo desarrollo). Para que lleguen los correos de recuperación de contraseña: `BREVO_API_KEY` (llave de la API de una cuenta gratuita de Brevo) y `MAIL_FROM` (el remitente verificado en Brevo). Sin ellas la API funciona, pero los correos no salen.
 
 **Nunca** se sube un secreto real al repositorio.
+
+Propiedades propias de la aplicación (en `application.properties`):
+
+| Propiedad | Valor por defecto | Qué hace |
+|---|---|---|
+| `app.storage.type` | `disk` (`db` en `prod`) | Dónde se guardan fotos y certificados: carpeta (`app.storage.dir`) o tabla `archivo_almacenado` |
+| `app.rate-limit.auth-per-minute` | `30` | Máximo de `POST /api/auth/**` por IP y minuto (`0` = sin límite) |
+| `app.rate-limit.tracking-per-minute` | `60` | Máximo de `GET /api/seguimiento/**` por IP y minuto (`0` = sin límite) |
+
+### Almacenamiento de archivos
+
+`FileStorageService` valida (tamaño, tipo y firma real del archivo) y entrega los bytes a un `AlmacenArchivos`. Hay dos: `AlmacenDisco` (desarrollo; no deja salir de la carpeta ni sobrescribir) y `AlmacenBaseDeDatos` (producción). `AlmacenConfig` elige uno según `app.storage.type`. Para usar otro sitio (por ejemplo un bucket) solo hay que implementar esa interfaz.
+
+### Seguridad resumida
+
+- Contraseñas con BCrypt; el login tarda igual exista o no el correo (D-45).
+- Límite de peticiones por IP en `/api/auth/**` y `/api/seguimiento/**` (D-42). Detrás de un proxy usa la IP real gracias a `server.forward-headers-strategy=native`.
+- Cada ruta exige su rol en `SecurityConfig`; lo no listado exige estar autenticado.
+- Las respuestas de error nunca incluyen detalles internos (ver `GlobalExceptionHandler`).
+- Despliegue: ver [DEPLOY.md](DEPLOY.md).
 
 ## 5. Dependencias de Maven que agrega esta base
 

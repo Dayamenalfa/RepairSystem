@@ -36,7 +36,7 @@ class FotoOrdenServiceTest {
     private final OrdenReparacionRepository ordenes = mock(OrdenReparacionRepository.class);
     private final FotoOrdenRepository fotos = mock(FotoOrdenRepository.class);
     private final Path carpeta = carpetaTemporal();
-    private final FileStorageService almacenamiento = new FileStorageService(carpeta.toString());
+    private final FileStorageService almacenamiento = new FileStorageService(new AlmacenDisco(carpeta.toString()));
     private final FotoOrdenService servicio = new FotoOrdenService(ordenes, fotos, almacenamiento);
     private final List<FotoOrden> guardadas = new ArrayList<>();
     private long enLaOrden = 0;

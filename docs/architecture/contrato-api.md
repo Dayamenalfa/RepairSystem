@@ -17,6 +17,10 @@ Acuerdo entre frontend y backend. **El frontend construye contra este contrato u
 | Paginación | Parámetros `page` (desde 0) y `size` (por defecto 20, máx. 100). Respuesta: `{ content, page, size, totalElements, totalPages }` |
 | Ordenar | `sort=campo,asc` o `sort=campo,desc` |
 
+### Límite de peticiones (`429`)
+
+`POST /api/auth/**` (login, registro, recuperación) admite **30 peticiones por minuto por IP** y `GET /api/seguimiento/**` **60 por minuto**. Al pasarse, la API responde `429` con el formato de error normal y la cabecera `Retry-After` (segundos de espera). El uso normal nunca lo alcanza; el frontend solo debe mostrar el `message` que llega.
+
 ### Formato de error (siempre igual)
 
 ```json
@@ -40,6 +44,7 @@ Acuerdo entre frontend y backend. **El frontend construye contra este contrato u
 | Sin permiso | 403 |
 | No encontrado | 404 |
 | Conflicto (duplicado, estado no permitido) | 409 |
+| Demasiadas peticiones | 429 |
 | Error interno | 500 |
 
 ## Autenticación y usuarios (RF-001 a RF-004, RF-020)
@@ -438,4 +443,4 @@ Qué significa cada cifra:
 
 - Una foto por petición; el frontend envía una petición por foto cuando hay varias. Una orden admite **máximo 12 fotos** (`409` si ya las tiene).
 - Se comprueba que el archivo sea de verdad una imagen (`400` si no, aunque tenga extensión `.jpg`). No se aceptan otros formatos (por ejemplo `HEIC` o `WEBP`): conviene que el frontend reduzca la foto a unos 1600 px de ancho y la convierta a JPG antes de enviarla, para que suba rápido.
-- Hoy las fotos se guardan en disco del servidor (ver D-18).
+- Dónde se guardan los archivos (disco o base de datos) es asunto del servidor y no cambia la API (ver D-43).
