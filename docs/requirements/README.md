@@ -1,33 +1,37 @@
 # Requerimientos — RepairSystem
 
-Matriz de requerimientos funcionales (RF) y no funcionales (RNF). Cada RF tendrá su propio archivo `RF-XXX-nombre.md` con la plantilla de iQFleet: descripción, actores, criterios de aceptación, reglas de negocio, validaciones, modelo de datos, endpoints y comandos/consultas.
+Matriz de requerimientos funcionales (RF) y no funcionales (RNF). Cada RF tiene su propio archivo `RF-XXX-nombre.md` con la plantilla de iQFleet: descripción, actores, criterios de aceptación (CA), flujo del proceso, reglas de negocio, modelo de datos, endpoints y clases del backend.
 
-**Estado de los archivos individuales:** pendientes de redactar, por lotes. Mientras tanto, esta matriz, el [modelo de datos](../architecture/modelo-datos.md) y el [contrato de la API](../architecture/contrato-api.md) son la fuente de verdad.
+**Fuente de verdad:** los archivos RF describen lo que el backend hace hoy. Si un RF y el [contrato de la API](../architecture/contrato-api.md) o el SQL difieren, manda el SQL, luego el contrato y luego el RF (y se corrige el documento). La tabla «Resumen de criterios clave» de más abajo es el resumen original y cada archivo RF la detalla y, donde la implementación se precisó (por ejemplo, 5 intentos de código en RF-004 o el canal `APP` de RF-019), la corrige.
+
+**Diferencia con iQFleet:** la sección «Comandos y Queries (CQRS)» se reemplaza por «Clases del backend», porque el proyecto usa capas simples sin CQRS (D-15).
+
+Otros documentos relacionados: [casos de uso](../casos-de-uso/casos-de-uso.md) y [arquitectura general](../architecture/overview.md).
 
 ## Requerimientos funcionales
 
 | ID | Módulo | Roles | Prioridad | Fase | Rutas del frontend |
 |----|--------|-------|-----------|------|--------------------|
-| RF-001 | Autenticación y roles (login único) | Todos | Alta | 1 | `/login` |
-| RF-002 | Registro de clientes | Cliente | Alta | 1 | `/registro` |
-| RF-003 | Registro de técnicos y verificación de certificado | Técnico, Admin | Alta | 1 | `/registro-tecnico`, `/admin/tecnicos` |
-| RF-004 | Recuperación de contraseña | Todos | Media | 3 | `/recuperar-password` |
-| RF-005 | Dispositivos del cliente (varios por cliente) | Cliente | Alta | 1 | `/cliente/dispositivos` |
-| RF-006 | Órdenes de reparación, fotos de recepción y garantía | Técnico | Alta | 1 | `/taller/reparaciones` |
-| RF-007 | Seguimiento de reparaciones y código de seguimiento | Cliente, Público | Alta | 1 | `/cliente/reparaciones`, `/seguimiento/:codigo` |
-| RF-008 | Catálogo de servicios y configuración de precios | Técnico | Alta | 2 | `/taller/servicios`, `/taller/configuracion` |
-| RF-009 | Cotización y aprobación por el cliente | Cliente, Técnico | Alta | 2 | `/cliente/cotizar` |
-| RF-010 | Servicio a domicilio (recogida y entrega, enlace `wa.me`) | Cliente, Técnico | Media | 2 | `/cliente/domicilio`, `/taller/domicilios` |
-| RF-011 | Calendario y asignación de fechas por prioridad | Técnico | Alta | 2 | `/taller/calendario` |
-| RF-012 | Chat por cliente | Cliente, Técnico | Media | 2 | `/cliente/chat`, `/taller/chat` |
-| RF-013 | Noticias y promociones | Técnico, Cliente | Media | 3 | `/taller/noticias`, `/cliente/inicio` |
-| RF-014 | Tienda de repuestos (enlaces por marca) | Cliente, Técnico | Media | 3 | `/cliente/tienda` |
-| RF-015 | Reseñas de satisfacción | Cliente, Técnico | Media | 3 | detalle de reparación, `/taller/resenas` |
-| RF-016 | Inventario de materiales, compras y gastos por proyecto | Técnico | Alta | 2 | `/taller/materiales` |
-| RF-017 | Estadísticas del técnico | Técnico | Media | 3 | `/taller/estadisticas` |
-| RF-018 | Pagos y abonos | Técnico, Cliente | Media | 3 | detalle de reparación |
-| RF-019 | Notificaciones (en la app, correo, Telegram, `wa.me`) | Todos | Media | 3 | `/cliente/notificaciones`, `/taller/notificaciones` |
-| RF-020 | Aviso de protección de datos y consentimiento | Todos | Alta | 1 | `/registro`, `/privacidad` |
+| [RF-001](RF-001-autenticacion-roles.md) | Autenticación y roles (login único) | Todos | Alta | 1 | `/login` |
+| [RF-002](RF-002-registro-clientes.md) | Registro de clientes | Cliente | Alta | 1 | `/registro` |
+| [RF-003](RF-003-registro-tecnicos-verificacion.md) | Registro de técnicos y verificación de certificado | Técnico, Admin | Alta | 1 | `/registro-tecnico`, `/admin/tecnicos` |
+| [RF-004](RF-004-recuperacion-contrasena.md) | Recuperación de contraseña | Todos | Media | 3 | `/recuperar-password` |
+| [RF-005](RF-005-dispositivos-cliente.md) | Dispositivos del cliente (varios por cliente) | Cliente | Alta | 1 | `/cliente/dispositivos` |
+| [RF-006](RF-006-ordenes-reparacion.md) | Órdenes de reparación, fotos de recepción y garantía | Técnico | Alta | 1 | `/taller/reparaciones` |
+| [RF-007](RF-007-seguimiento-reparaciones.md) | Seguimiento de reparaciones y código de seguimiento | Cliente, Público | Alta | 1 | `/cliente/reparaciones`, `/seguimiento/:codigo` |
+| [RF-008](RF-008-catalogo-servicios-configuracion.md) | Catálogo de servicios y configuración de precios | Técnico | Alta | 2 | `/taller/servicios`, `/taller/configuracion` |
+| [RF-009](RF-009-cotizacion-aprobacion.md) | Cotización y aprobación por el cliente | Cliente, Técnico | Alta | 2 | `/cliente/cotizar` |
+| [RF-010](RF-010-servicio-domicilio.md) | Servicio a domicilio (recogida y entrega, enlace `wa.me`) | Cliente, Técnico | Media | 2 | `/cliente/domicilio`, `/taller/domicilios` |
+| [RF-011](RF-011-calendario-agenda.md) | Calendario y asignación de fechas por prioridad | Técnico | Alta | 2 | `/taller/calendario` |
+| [RF-012](RF-012-chat-cliente.md) | Chat por cliente | Cliente, Técnico | Media | 2 | `/cliente/chat`, `/taller/chat` |
+| [RF-013](RF-013-noticias-promociones.md) | Noticias y promociones | Técnico, Cliente | Media | 3 | `/taller/noticias`, `/cliente/inicio` |
+| [RF-014](RF-014-tienda-repuestos.md) | Tienda de repuestos (enlaces por marca) | Cliente, Técnico | Media | 3 | `/cliente/tienda` |
+| [RF-015](RF-015-resenas-satisfaccion.md) | Reseñas de satisfacción | Cliente, Técnico | Media | 3 | detalle de reparación, `/taller/resenas` |
+| [RF-016](RF-016-inventario-materiales.md) | Inventario de materiales, compras y gastos por proyecto | Técnico | Alta | 2 | `/taller/materiales` |
+| [RF-017](RF-017-estadisticas-tecnico.md) | Estadísticas del técnico | Técnico | Media | 3 | `/taller/estadisticas` |
+| [RF-018](RF-018-pagos-abonos.md) | Pagos y abonos | Técnico, Cliente | Media | 3 | detalle de reparación |
+| [RF-019](RF-019-notificaciones.md) | Notificaciones (en la app, correo, Telegram, `wa.me`) | Todos | Media | 3 | `/cliente/notificaciones`, `/taller/notificaciones` |
+| [RF-020](RF-020-proteccion-datos-consentimiento.md) | Aviso de protección de datos y consentimiento | Todos | Alta | 1 | `/registro`, `/privacidad` |
 
 **Fases:** 1 = base (semana 1), 2 = operación del taller (semana 2), 3 = complementos y pulido (semana 3).
 
@@ -53,10 +57,12 @@ Matriz de requerimientos funcionales (RF) y no funcionales (RNF). Cada RF tendr�
 | 016 | Materiales con stock, stock mínimo y costo. Registro de compras (cantidad y costo) y de consumo por orden. Alertas cuando `stock ≤ stock mínimo`. Costo real por proyecto |
 | 017 | Carga de trabajo por semana y mes, proyectos (en proceso, terminados, no iniciados), satisfacción promedio, ingresos y gastos, materiales por agotarse |
 | 018 | Una orden admite varios abonos (efectivo, transferencia). Se muestra saldo pendiente. El técnico registra; el cliente consulta |
-| 019 | Notificación en la aplicación ante cada cambio relevante (estado, cotización, domicilio, mensaje). Correo opcional. Bot de Telegram opcional. Botón "Avisar por WhatsApp" con `wa.me`. Preferencias por canal |
+| 019 | Notificación en la aplicación ante cada cambio relevante (estado, cotización, domicilio, mensaje). Correo y Telegram quedan como preferencia guardada (hoy solo se entrega el canal `APP`, D-28). Botón "Avisar por WhatsApp" con `wa.me`. Preferencias por canal |
 | 020 | Casilla obligatoria de aceptación del tratamiento de datos personales en el registro y página de política de privacidad |
 
 ## Requerimientos no funcionales (resumen)
+
+Detalle de cómo se cumple y se comprueba cada uno: [RNF-001](RNF-001-requisitos-no-funcionales.md).
 
 | ID | Categoría | Criterio |
 |----|-----------|----------|
