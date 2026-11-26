@@ -96,20 +96,41 @@ export function RegisterTecnicoPage() {
 
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="Nombres" htmlFor="nombres" error={errors.nombres?.message}>
-            <Input id="nombres" {...register('nombres')} invalid={!!errors.nombres} />
+            <Input
+              id="nombres"
+              autoComplete="given-name"
+              {...register('nombres')}
+              invalid={!!errors.nombres}
+            />
           </Field>
           <Field label="Apellidos" htmlFor="apellidos" error={errors.apellidos?.message}>
-            <Input id="apellidos" {...register('apellidos')} invalid={!!errors.apellidos} />
+            <Input
+              id="apellidos"
+              autoComplete="family-name"
+              {...register('apellidos')}
+              invalid={!!errors.apellidos}
+            />
           </Field>
           <Field
             label="Documento de identidad"
             htmlFor="documento"
             error={errors.documento?.message}
           >
-            <Input id="documento" {...register('documento')} invalid={!!errors.documento} />
+            <Input
+              id="documento"
+              autoComplete="off"
+              {...register('documento')}
+              invalid={!!errors.documento}
+            />
           </Field>
           <Field label="Teléfono" htmlFor="telefono" error={errors.telefono?.message}>
-            <Input id="telefono" type="tel" {...register('telefono')} invalid={!!errors.telefono} />
+            <Input
+              id="telefono"
+              type="tel"
+              autoComplete="tel"
+              {...register('telefono')}
+              invalid={!!errors.telefono}
+            />
           </Field>
         </div>
 
@@ -118,11 +139,22 @@ export function RegisterTecnicoPage() {
           htmlFor="nombreTaller"
           error={errors.nombreTaller?.message}
         >
-          <Input id="nombreTaller" {...register('nombreTaller')} invalid={!!errors.nombreTaller} />
+          <Input
+            id="nombreTaller"
+            autoComplete="organization"
+            {...register('nombreTaller')}
+            invalid={!!errors.nombreTaller}
+          />
         </Field>
 
         <Field label="Correo electrónico" htmlFor="email" error={errors.email?.message}>
-          <Input id="email" type="email" {...register('email')} invalid={!!errors.email} />
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            {...register('email')}
+            invalid={!!errors.email}
+          />
         </Field>
 
         <Field
@@ -134,6 +166,7 @@ export function RegisterTecnicoPage() {
           <Input
             id="password"
             type="password"
+            autoComplete="new-password"
             {...register('password')}
             invalid={!!errors.password}
           />
@@ -154,7 +187,20 @@ export function RegisterTecnicoPage() {
 
         <div className="mt-2">
           <Checkbox
-            label="Acepto la política de tratamiento de datos personales"
+            label={
+              <>
+                Acepto la{' '}
+                <Link
+                  to="/privacidad"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-bold underline hover:text-ash"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  política de tratamiento de datos personales
+                </Link>
+              </>
+            }
             error={errors.aceptaTratamientoDatos?.message}
             {...register('aceptaTratamientoDatos')}
           />

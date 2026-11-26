@@ -63,7 +63,7 @@ export function LoginPage() {
           <Input
             id="email"
             type="email"
-            placeholder="tu@correo.com"
+            autoComplete="username"
             {...register('email')}
             invalid={!!errors.email}
           />
@@ -73,7 +73,7 @@ export function LoginPage() {
           <Input
             id="password"
             type="password"
-            placeholder="••••••••"
+            autoComplete="current-password"
             {...register('password')}
             invalid={!!errors.password}
           />

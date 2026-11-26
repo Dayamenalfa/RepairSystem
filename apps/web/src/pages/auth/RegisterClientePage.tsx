@@ -6,9 +6,8 @@ import * as z from 'zod'
 import { isAxiosError } from 'axios'
 import { useAuth } from '@/contexts/AuthContext'
 import { Alert, Button, Checkbox, Field, Input } from '@/components/ui'
-import { http } from '@/lib/http'
+import { http, TOKEN_STORAGE_KEY } from '@/lib/http'
 import type { LoginResponse } from '@/types'
-import { TOKEN_STORAGE_KEY } from '@/lib/http'
 
 const registerSchema = z.object({
   nombres: z.string().min(2, 'Ingresa tus nombres'),
@@ -42,9 +41,8 @@ export function RegisterClientePage() {
     try {
       setApiError(null)
       const res = await http.post<LoginResponse>('/auth/registro-cliente', data)
-      // Guardar token y loguear automáticamente
       localStorage.setItem(TOKEN_STORAGE_KEY, res.data.token)
-      await login(data.email, data.password) // login lo actualizará en el AuthContext
+      await login(data.email, data.password)
       navigate('/cliente/inicio', { replace: true })
     } catch (error) {
       if (isAxiosError(error) && error.response?.data?.message) {
@@ -73,25 +71,52 @@ export function RegisterClientePage() {
 
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="Nombres" htmlFor="nombres" error={errors.nombres?.message}>
-            <Input id="nombres" {...register('nombres')} invalid={!!errors.nombres} />
+            <Input
+              id="nombres"
+              autoComplete="given-name"
+              {...register('nombres')}
+              invalid={!!errors.nombres}
+            />
           </Field>
           <Field label="Apellidos" htmlFor="apellidos" error={errors.apellidos?.message}>
-            <Input id="apellidos" {...register('apellidos')} invalid={!!errors.apellidos} />
+            <Input
+              id="apellidos"
+              autoComplete="family-name"
+              {...register('apellidos')}
+              invalid={!!errors.apellidos}
+            />
           </Field>
           <Field
             label="Documento de identidad"
             htmlFor="documento"
             error={errors.documento?.message}
           >
-            <Input id="documento" {...register('documento')} invalid={!!errors.documento} />
+            <Input
+              id="documento"
+              autoComplete="off"
+              {...register('documento')}
+              invalid={!!errors.documento}
+            />
           </Field>
           <Field label="Teléfono" htmlFor="telefono" error={errors.telefono?.message}>
-            <Input id="telefono" type="tel" {...register('telefono')} invalid={!!errors.telefono} />
+            <Input
+              id="telefono"
+              type="tel"
+              autoComplete="tel"
+              {...register('telefono')}
+              invalid={!!errors.telefono}
+            />
           </Field>
         </div>
 
         <Field label="Correo electrónico" htmlFor="email" error={errors.email?.message}>
-          <Input id="email" type="email" {...register('email')} invalid={!!errors.email} />
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            {...register('email')}
+            invalid={!!errors.email}
+          />
         </Field>
 
         <Field
@@ -103,6 +128,7 @@ export function RegisterClientePage() {
           <Input
             id="password"
             type="password"
+            autoComplete="new-password"
             {...register('password')}
             invalid={!!errors.password}
           />
@@ -110,7 +136,20 @@ export function RegisterClientePage() {
 
         <div className="mt-2">
           <Checkbox
-            label="Acepto la política de tratamiento de datos personales"
+            label={
+              <>
+                Acepto la{' '}
+                <Link
+                  to="/privacidad"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-bold underline hover:text-ash"
+                  onClick={(e) => e.stopPropagation()} // Evita que el clic active el checkbox
+                >
+                  política de tratamiento de datos personales
+                </Link>
+              </>
+            }
             error={errors.aceptaTratamientoDatos?.message}
             {...register('aceptaTratamientoDatos')}
           />

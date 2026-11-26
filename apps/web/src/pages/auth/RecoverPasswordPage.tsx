@@ -9,7 +9,15 @@ import { http } from '@/lib/http'
 
 const emailSchema = z.object({ email: z.email('Correo inválido') })
 const codeSchema = z.object({ codigo: z.string().length(6, 'El código debe tener 6 dígitos') })
-const resetSchema = z.object({ password: z.string().min(8, 'Mínimo 8 caracteres') })
+const resetSchema = z
+  .object({
+    password: z.string().min(8, 'Mínimo 8 caracteres'),
+    confirmPassword: z.string().min(8, 'Mínimo 8 caracteres'),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'Las contraseñas no coinciden',
+    path: ['confirmPassword'],
+  })
 
 type Step = 1 | 2 | 3
 
@@ -93,6 +101,7 @@ export function RecoverPasswordPage() {
             <Input
               id="email"
               type="email"
+              autoComplete="email"
               {...form1.register('email')}
               invalid={!!form1.formState.errors.email}
             />
@@ -114,6 +123,7 @@ export function RecoverPasswordPage() {
               id="codigo"
               type="text"
               inputMode="numeric"
+              autoComplete="one-time-code"
               {...form2.register('codigo')}
               invalid={!!form2.formState.errors.codigo}
             />
@@ -134,8 +144,22 @@ export function RecoverPasswordPage() {
             <Input
               id="password"
               type="password"
+              autoComplete="new-password"
               {...form3.register('password')}
               invalid={!!form3.formState.errors.password}
+            />
+          </Field>
+          <Field
+            label="Confirmar nueva contraseña"
+            htmlFor="confirmPassword"
+            error={form3.formState.errors.confirmPassword?.message}
+          >
+            <Input
+              id="confirmPassword"
+              type="password"
+              autoComplete="new-password"
+              {...form3.register('confirmPassword')}
+              invalid={!!form3.formState.errors.confirmPassword}
             />
           </Field>
           <Button type="submit" loading={form3.formState.isSubmitting} className="mt-2 w-full">
