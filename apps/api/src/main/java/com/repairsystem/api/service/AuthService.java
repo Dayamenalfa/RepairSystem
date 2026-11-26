@@ -40,6 +40,8 @@ public class AuthService {
     private final PasswordEncoder encoder;
     private final JwtService jwt;
     private final FileStorageService almacenamiento;
+    /** Hash de relleno: así el login tarda lo mismo si el correo no existe y no delata qué cuentas hay. */
+    private final String hashDeRelleno;
 
     public AuthService(
             UsuarioRepository usuarios,
@@ -56,13 +58,17 @@ public class AuthService {
         this.encoder = encoder;
         this.jwt = jwt;
         this.almacenamiento = almacenamiento;
+        this.hashDeRelleno = encoder.encode("relleno-para-igualar-tiempos");
     }
 
     /** Los intentos fallidos se guardan aunque la petición termine con error (noRollbackFor). */
     @Transactional(noRollbackFor = ApiException.class)
     public LoginResponse login(LoginRequest peticion) {
-        Usuario usuario = usuarios.findByEmail(normalizar(peticion.email()))
-                .orElseThrow(AuthService::credencialesInvalidas);
+        Usuario usuario = usuarios.findByEmail(normalizar(peticion.email())).orElse(null);
+        if (usuario == null) {
+            encoder.matches(peticion.password(), hashDeRelleno);
+            throw credencialesInvalidas();
+        }
         Instant ahora = Instant.now();
 
         if (usuario.getBloqueadoHasta() != null && usuario.getBloqueadoHasta().isAfter(ahora)) {

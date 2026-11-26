@@ -1,6 +1,7 @@
 package com.repairsystem.api.config;
 
 import com.repairsystem.api.domain.Cliente;
+import com.repairsystem.api.presentation.dto.AuthDtos;
 import com.repairsystem.api.domain.ConfiguracionTaller;
 import com.repairsystem.api.domain.Conversacion;
 import com.repairsystem.api.domain.Mensaje;
@@ -159,6 +160,9 @@ public class DataSeeder implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
+        if (!adminEmail.isBlank() && !adminPassword.isBlank() && !adminPassword.matches(AuthDtos.PASSWORD_REGEX)) {
+            throw new IllegalStateException("ADMIN_PASSWORD no cumple las reglas: " + AuthDtos.PASSWORD_MENSAJE);
+        }
         if (!adminEmail.isBlank() && !adminPassword.isBlank() && !usuarios.existsByEmail(adminEmail)) {
             crear("Administrador", "RepairSystem", adminEmail, adminPassword, Rol.ADMIN, EstadoUsuario.ACTIVO);
             log.info("Administrador inicial creado: {}", adminEmail);

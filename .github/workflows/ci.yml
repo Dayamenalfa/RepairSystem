@@ -21,6 +21,13 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
 
+  api-docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir la imagen de la API (comprueba que el Dockerfile funciona)
+        run: docker build -t repairsystem-api apps/api
+
   api:
     runs-on: ubuntu-latest
     services:

@@ -2,6 +2,8 @@ package com.repairsystem.api.security;
 
 import com.repairsystem.api.repository.UsuarioRepository;
 import java.io.IOException;
+import java.time.Duration;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -34,7 +36,9 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(
-            HttpSecurity http, JwtService jwtService, UsuarioRepository usuarios) throws Exception {
+            HttpSecurity http, JwtService jwtService, UsuarioRepository usuarios,
+            @Value("${app.rate-limit.auth-per-minute:30}") int authPorMinuto,
+            @Value("${app.rate-limit.tracking-per-minute:60}") int seguimientoPorMinuto) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
                 .cors(Customizer.withDefaults())
@@ -102,6 +106,10 @@ public class SecurityConfig {
                         .accessDeniedHandler((request, response, ex) -> escribirError(
                                 response, HttpStatus.FORBIDDEN, "No tienes permisos para esta acción",
                                 request.getRequestURI())))
+                .addFilterBefore(new LimitePeticionesFilter(
+                                new LimitadorPeticiones(authPorMinuto, Duration.ofMinutes(1)),
+                                new LimitadorPeticiones(seguimientoPorMinuto, Duration.ofMinutes(1))),
+                        UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new JwtAuthenticationFilter(jwtService, usuarios),
                         UsernamePasswordAuthenticationFilter.class);
         return http.build();

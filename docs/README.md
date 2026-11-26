@@ -46,6 +46,7 @@
 | [Git y flujo de trabajo](standards/GIT.md) | Listo |
 | [Estándares de frontend](standards/FRONTEND_STANDARDS.md) | Listo |
 | [Estándares del backend](standards/BACKEND_STANDARDS.md) | Listo |
+| [Guía de despliegue](standards/DEPLOY.md) | Listo |
 
 ### 6. Diseño
 | Documento | Estado |

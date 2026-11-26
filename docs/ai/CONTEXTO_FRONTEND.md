@@ -306,6 +306,7 @@ export interface TecnicoPendiente { id: number; nombres: string; apellidos: stri
 
 `src/lib/http.ts` crea la instancia de Axios y, **si `import.meta.env.VITE_USE_MOCKS !== 'false'`**, le asigna el adaptador `mockAdapter` de `src/mocks/mockAdapter.ts`. Ese adaptador:
 - Resuelve `método + ruta` contra manejadores en `src/mocks/handlers/` (uno por módulo) y una base en memoria `src/mocks/db.ts`.
+- Si la API responde `429` (demasiados intentos en login o seguimiento), muestra el `message` del error y no reintentes solo.
 - Respeta el contrato: rutas, paginación (`Page<T>`), códigos HTTP, formato `ApiError`, roles (lee el token falso para saber quién llama: `mock-token-cliente`, `mock-token-tecnico`, `mock-token-admin`).
 - Simula latencia de 300–600 ms.
 - Usuarios de prueba: `cliente@demo.com`, `tecnico@demo.com`, `admin@demo.com`, contraseña `Demo1234`.

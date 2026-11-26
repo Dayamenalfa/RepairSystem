@@ -48,6 +48,10 @@ npm run dev:web
 
 Usuarios de prueba en desarrollo: `admin@demo.com`, `cliente@demo.com` y `tecnico@demo.com` (contraseña `Demo1234`).
 
+## Despliegue
+
+La guía para poner el proyecto en internet gratis (Render + Neon + Vercel + Brevo) está en [docs/standards/DEPLOY.md](docs/standards/DEPLOY.md). La API tiene su `Dockerfile` en `apps/api` y el plano de Render en `render.yaml`.
+
 ## Comandos útiles
 
 | Comando                        | Qué hace                                |
