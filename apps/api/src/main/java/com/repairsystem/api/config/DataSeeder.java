@@ -2,13 +2,17 @@ package com.repairsystem.api.config;
 
 import com.repairsystem.api.domain.Cliente;
 import com.repairsystem.api.domain.ConfiguracionTaller;
+import com.repairsystem.api.domain.CategoriaTienda;
 import com.repairsystem.api.domain.Dispositivo;
+import com.repairsystem.api.domain.EnlaceTienda;
 import com.repairsystem.api.domain.EstadoDomicilio;
 import com.repairsystem.api.domain.EstadoOrden;
 import com.repairsystem.api.domain.Material;
 import com.repairsystem.api.domain.MaterialOrden;
 import com.repairsystem.api.domain.MaterialRequerido;
 import com.repairsystem.api.domain.MetodoPago;
+import com.repairsystem.api.domain.Noticia;
+import com.repairsystem.api.domain.Notificacion;
 import com.repairsystem.api.domain.Pago;
 import com.repairsystem.api.domain.OrdenEstadoHistorial;
 import com.repairsystem.api.domain.OrdenReparacion;
@@ -20,6 +24,7 @@ import com.repairsystem.api.domain.SolicitudDomicilio;
 import com.repairsystem.api.domain.Tecnico;
 import com.repairsystem.api.domain.TipoDispositivo;
 import com.repairsystem.api.domain.TipoDomicilio;
+import com.repairsystem.api.domain.TipoNotificacion;
 import com.repairsystem.api.domain.Usuario;
 import com.repairsystem.api.domain.EstadoUsuario;
 import com.repairsystem.api.domain.Verificacion;
@@ -27,7 +32,10 @@ import com.repairsystem.api.repository.ClienteRepository;
 import com.repairsystem.api.repository.ConfiguracionTallerRepository;
 import com.repairsystem.api.repository.DispositivoRepository;
 import com.repairsystem.api.repository.MaterialOrdenRepository;
+import com.repairsystem.api.repository.EnlaceTiendaRepository;
 import com.repairsystem.api.repository.MaterialRepository;
+import com.repairsystem.api.repository.NoticiaRepository;
+import com.repairsystem.api.repository.NotificacionRepository;
 import com.repairsystem.api.repository.OrdenEstadoHistorialRepository;
 import com.repairsystem.api.repository.OrdenReparacionRepository;
 import com.repairsystem.api.repository.PagoRepository;
@@ -82,6 +90,9 @@ public class DataSeeder implements ApplicationRunner {
     private final ServicioCatalogoRepository servicios;
     private final ResenaRepository resenas;
     private final SolicitudDomicilioRepository domicilios;
+    private final NoticiaRepository noticias;
+    private final EnlaceTiendaRepository enlacesTienda;
+    private final NotificacionRepository notificaciones;
     private final AgendaService agenda;
     private final PasswordEncoder encoder;
     private final String adminEmail;
@@ -103,6 +114,9 @@ public class DataSeeder implements ApplicationRunner {
             ServicioCatalogoRepository servicios,
             ResenaRepository resenas,
             SolicitudDomicilioRepository domicilios,
+            NoticiaRepository noticias,
+            EnlaceTiendaRepository enlacesTienda,
+            NotificacionRepository notificaciones,
             AgendaService agenda,
             PasswordEncoder encoder,
             @Value("${app.seed.admin-email:}") String adminEmail,
@@ -122,6 +136,9 @@ public class DataSeeder implements ApplicationRunner {
         this.servicios = servicios;
         this.resenas = resenas;
         this.domicilios = domicilios;
+        this.noticias = noticias;
+        this.enlacesTienda = enlacesTienda;
+        this.notificaciones = notificaciones;
         this.agenda = agenda;
         this.encoder = encoder;
         this.adminEmail = adminEmail;
@@ -146,6 +163,7 @@ public class DataSeeder implements ApplicationRunner {
         }
         sembrarTaller(tecnico);
         sembrarComplementos();
+        sembrarComunicacion(cliente, tecnico);
         agenda.replanificar();
     }
 
@@ -180,6 +198,86 @@ public class DataSeeder implements ApplicationRunner {
                 log.info("Solicitud de domicilio de ejemplo creada");
             });
         }
+    }
+
+    /** Noticias, enlaces de la tienda y avisos de ejemplo para probar la portada, la tienda y la campana. */
+    private void sembrarComunicacion(Cliente cliente, Tecnico tecnico) {
+        if (noticias.count() == 0) {
+            noticia(tecnico, "Revisión gratis de tu consola",
+                    "Este mes revisamos tu consola sin costo de diagnóstico. Escríbenos por el chat para agendar.",
+                    Instant.now().plus(30, ChronoUnit.DAYS));
+            noticia(tecnico, "Atendemos los sábados",
+                    "Desde ahora recibimos equipos los sábados de 8:00 a. m. a 1:00 p. m.", null);
+            log.info("Noticias de ejemplo creadas");
+        }
+        if (enlacesTienda.count() == 0) {
+            enlace(tecnico, "Samsung", "Galaxy A54", CategoriaTienda.PANTALLAS, "Pantalla para Galaxy A54",
+                    "https://listado.mercadolibre.com.co/pantalla-samsung-a54", "Mercado Libre");
+            enlace(tecnico, "Samsung", null, CategoriaTienda.BATERIAS, "Batería para celular Samsung",
+                    "https://listado.mercadolibre.com.co/bateria-samsung", "Mercado Libre");
+            enlace(tecnico, "Samsung", null, CategoriaTienda.CABLES, "Cable USB-C de carga rápida",
+                    "https://listado.mercadolibre.com.co/cable-usb-c-samsung", "Mercado Libre");
+            enlace(tecnico, "Sony", "PlayStation 5", CategoriaTienda.CONTROLES, "Control DualSense PS5",
+                    "https://listado.mercadolibre.com.co/control-ps5", "Mercado Libre");
+            enlace(tecnico, "Sony", "PlayStation 5", CategoriaTienda.KITS_LIMPIEZA, "Kit de limpieza para consolas",
+                    "https://listado.mercadolibre.com.co/kit-limpieza-consola", "Mercado Libre");
+            enlace(tecnico, "Sony", null, CategoriaTienda.CABLES, "Cable HDMI 2.1",
+                    "https://listado.mercadolibre.com.co/cable-hdmi-2-1", "Mercado Libre");
+            enlace(tecnico, "Lenovo", null, CategoriaTienda.BATERIAS, "Batería para portátil Lenovo",
+                    "https://listado.mercadolibre.com.co/bateria-portatil-lenovo", "Mercado Libre");
+            enlace(tecnico, "Lenovo", null, CategoriaTienda.OTROS, "Pasta térmica",
+                    "https://listado.mercadolibre.com.co/pasta-termica", "Mercado Libre");
+            log.info("Enlaces de tienda de ejemplo creados");
+        }
+        if (notificaciones.count() == 0) {
+            aviso(cliente.getUsuario(), TipoNotificacion.ORDEN_ESTADO, "Tu reparación cambió de estado",
+                    "Tu equipo ahora está en reparación.", "/cliente/reparaciones", false);
+            aviso(cliente.getUsuario(), TipoNotificacion.NOTICIA, "Novedad del taller: Revisión gratis de tu consola",
+                    "Este mes revisamos tu consola sin costo de diagnóstico.", "/cliente/inicio", false);
+            aviso(cliente.getUsuario(), TipoNotificacion.ORDEN_CREADA, "Recibimos tu equipo",
+                    "Tu equipo ya está en el taller.", "/cliente/reparaciones", true);
+            aviso(tecnico.getUsuario(), TipoNotificacion.DOMICILIO_NUEVO, "Nueva solicitud de recogida",
+                    "Un cliente pidió una recogida a domicilio.", "/taller/domicilios", false);
+            aviso(tecnico.getUsuario(), TipoNotificacion.STOCK_BAJO, "Material por agotarse",
+                    "Revisa el inventario: hay materiales en alerta.", "/taller/materiales", false);
+            log.info("Notificaciones de ejemplo creadas");
+        }
+    }
+
+    private void noticia(Tecnico tecnico, String titulo, String texto, Instant vigenteHasta) {
+        Noticia n = new Noticia();
+        n.setTecnico(tecnico);
+        n.setTitulo(titulo);
+        n.setTexto(texto);
+        n.setVigenteHasta(vigenteHasta);
+        n.setActiva(true);
+        noticias.save(n);
+    }
+
+    private void enlace(Tecnico tecnico, String marca, String modelo, CategoriaTienda categoria,
+                        String nombre, String url, String tienda) {
+        EnlaceTienda e = new EnlaceTienda();
+        e.setTecnico(tecnico);
+        e.setMarca(marca);
+        e.setModelo(modelo);
+        e.setCategoria(categoria);
+        e.setNombre(nombre);
+        e.setUrl(url);
+        e.setTienda(tienda);
+        e.setActivo(true);
+        enlacesTienda.save(e);
+    }
+
+    private void aviso(Usuario usuario, TipoNotificacion tipo, String titulo, String mensaje, String enlace,
+                       boolean leida) {
+        Notificacion n = new Notificacion();
+        n.setUsuario(usuario);
+        n.setTipo(tipo);
+        n.setTitulo(titulo);
+        n.setMensaje(mensaje);
+        n.setEnlaceInterno(enlace);
+        n.setLeida(leida);
+        notificaciones.save(n);
     }
 
     /** Configuración de precios y un catálogo de servicios de ejemplo para probar las cotizaciones. */

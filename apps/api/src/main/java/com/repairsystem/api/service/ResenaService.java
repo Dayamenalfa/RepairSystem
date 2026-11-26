@@ -3,6 +3,7 @@ package com.repairsystem.api.service;
 import com.repairsystem.api.domain.EstadoOrden;
 import com.repairsystem.api.domain.OrdenReparacion;
 import com.repairsystem.api.domain.Resena;
+import com.repairsystem.api.domain.TipoNotificacion;
 import com.repairsystem.api.presentation.dto.OrdenDtos.ResenaResponse;
 import com.repairsystem.api.presentation.dto.ResenaDtos.CrearResenaRequest;
 import com.repairsystem.api.presentation.dto.ResenaDtos.ResenaTecnicoResponse;
@@ -23,10 +24,13 @@ public class ResenaService {
 
     private final ResenaRepository resenas;
     private final OrdenReparacionRepository ordenes;
+    private final Notificador notificador;
 
-    public ResenaService(ResenaRepository resenas, OrdenReparacionRepository ordenes) {
+    public ResenaService(
+            ResenaRepository resenas, OrdenReparacionRepository ordenes, Notificador notificador) {
         this.resenas = resenas;
         this.ordenes = ordenes;
+        this.notificador = notificador;
     }
 
     @Transactional
@@ -48,7 +52,12 @@ public class ResenaService {
         n.setCliente(cliente);
         n.setCalificacion(r.calificacion().shortValue());
         n.setComentario(r.comentario() == null || r.comentario().isBlank() ? null : r.comentario().trim());
-        return aRespuesta(resenas.save(n));
+        Resena guardada = resenas.save(n);
+        var u = cliente.getUsuario();
+        notificador.aTecnicos(TipoNotificacion.RESENA_NUEVA, "Nueva reseña: " + n.getCalificacion() + " de 5",
+                u.getNombres() + " " + u.getApellidos() + " calificó la reparación " + orden.getCodigoSeguimiento() + ".",
+                "/taller/resenas");
+        return aRespuesta(guardada);
     }
 
     @Transactional(readOnly = true)

@@ -200,14 +200,25 @@ export interface AjustarCostosRequest { horasEstimadas?: number; costoManoObra?:
 export interface Conversacion { id: number; clienteId: number; clienteNombre: string; ultimoMensaje?: string; noLeidos: number; fecha?: string }
 export interface Mensaje { id: number; conversacionId: number; remitenteRol: 'CLIENTE' | 'TECNICO'; texto: string; fecha: string; leido: boolean }
 
-export interface Noticia { id: number; titulo: string; texto: string; enlace?: string; imagenUrl?: string; vigenteHasta?: string }
+export interface Noticia {
+  id: number; titulo: string; texto: string; enlace?: string; imagenUrl?: string
+  publicadaDesde: string; vigenteHasta?: string; vigente: boolean   // el cliente solo recibe las vigentes
+}
+export interface NoticiaRequest { titulo: string; texto: string; enlace?: string; imagenUrl?: string; vigenteHasta?: string }
 export interface EnlaceTienda { id: number; marca: string; modelo?: string; categoria: CategoriaTienda; nombre: string; url: string; tienda: string }
+export interface EnlaceTiendaRequest { marca: string; modelo?: string; categoria: CategoriaTienda; nombre: string; url: string; tienda: string }
+export interface MarcaTienda { marca: string; cantidad: number }
 export interface Resena { id: number; ordenId: number; calificacion: number; comentario?: string; fecha: string }
 export interface CrearResenaRequest { calificacion: number; comentario?: string }   // 1 a 5; comentario máx. 500
 export interface ResenaTecnico extends Resena { codigoSeguimiento: string; dispositivo: string; clienteNombre: string }
 export interface ResenasResponse { promedio: number | null; total: number; resenas: ResenaTecnico[] }   // promedio con 1 decimal
 
-export interface Notificacion { id: number; tipo: string; titulo: string; mensaje: string; enlaceInterno?: string; leida: boolean; fecha: string }
+export type TipoNotificacion =
+  | 'ORDEN_CREADA' | 'ORDEN_ESTADO' | 'ORDEN_RESPUESTA' | 'COTIZACION_REVISION' | 'COTIZACION_APROBADA'
+  | 'DOMICILIO_NUEVO' | 'DOMICILIO_ESTADO' | 'RESENA_NUEVA' | 'STOCK_BAJO' | 'NOTICIA'
+export interface Notificacion { id: number; tipo: TipoNotificacion; titulo: string; mensaje: string; enlaceInterno?: string; leida: boolean; fecha: string }
+export type CanalNotificacion = 'APP' | 'CORREO' | 'TELEGRAM'
+export interface PreferenciaNotificacion { canal: CanalNotificacion; activo: boolean; telegramChatId?: string }
 
 export interface ConfiguracionTaller {
   tarifaHora: number | null; margenPorcentaje: number | null   // null cuando lo consulta un CLIENTE
@@ -248,6 +259,13 @@ export interface TecnicoPendiente { id: number; nombres: string; apellidos: stri
 - `POST /api/ordenes/{id}/resena` (cliente) responde `201` con la `Resena`; `409` si la orden no está `ENTREGADO` o ya tiene reseña. `GET /api/resenas` (técnico) devuelve `ResenasResponse`. El detalle de la orden trae `resena` cuando existe.
 - `PATCH /api/ordenes/{id}/respuesta` (cliente, opcional en la pantalla): solo con la orden en `ESPERANDO_APROBACION`; `APROBAR` → `EN_REPARACION`, `RECHAZAR` → `CANCELADO`. `PATCH /api/ordenes/{id}/costos` (técnico): ajusta `horasEstimadas` y/o `costoManoObra`; responde el detalle.
 
+**Noticias, tienda y notificaciones (resumen para los mocks; detalle en `contrato-api.md`):**
+- `GET /api/noticias` devuelve un **arreglo** (no página): al cliente solo las vigentes (`vigente: true`), al técnico todas las no borradas. `POST` (`201`), `PUT` y `DELETE` (`204`) son del técnico. `enlace` e `imagenUrl` deben empezar por `http://` o `https://`; `vigenteHasta` debe ser futura.
+- `GET /api/tienda/marcas` devuelve `MarcaTienda[]` y `GET /api/tienda/enlaces?marca&modelo&categoria&q` devuelve `EnlaceTienda[]` (arreglos). Con `modelo` salen los de ese modelo y los generales de la marca. `POST/PUT/DELETE /api/tienda/enlaces` son del técnico. Los filtros no distinguen mayúsculas.
+- `GET /api/notificaciones?soloNoLeidas&page&size` devuelve una **página** de `Notificacion`. El contador de la campana es `GET /api/notificaciones?soloNoLeidas=true&size=1` → `totalElements`. `PATCH /api/notificaciones/{id}/leida` devuelve la notificación; `PATCH /api/notificaciones/leidas` responde `204`.
+- `GET /api/notificaciones/preferencias` devuelve siempre 3 filas (`APP`, `CORREO`, `TELEGRAM`; solo `APP` activa por defecto). `PUT` recibe un arreglo con los canales que cambian y devuelve las 3 filas; activar `TELEGRAM` exige `telegramChatId` numérico. Hoy solo `APP` se entrega de verdad.
+- Los mocks deben generar notificaciones cuando pasa algo (cambio de estado de una orden, domicilio, noticia nueva…), con `enlaceInterno` a la pantalla correspondiente.
+
 ## 6. Mocks (datos de prueba)
 
 `src/lib/http.ts` crea la instancia de Axios y, **si `import.meta.env.VITE_USE_MOCKS !== 'false'`**, le asigna el adaptador `mockAdapter` de `src/mocks/mockAdapter.ts`. Ese adaptador:
@@ -273,7 +291,7 @@ Toda lista maneja **carga** (skeleton), **vacío** (`EmptyState`) y **error**. T
 - `/privacidad`: política de tratamiento de datos (texto de ejemplo).
 
 **Cliente**
-- `/cliente/inicio`: saludo, tarjetas de noticias/promociones del técnico, resumen de reparaciones en proceso y accesos rápidos.
+- `/cliente/inicio`: saludo, tarjetas de noticias/promociones del técnico (`GET /api/noticias`; enlace e imagen opcionales), resumen de reparaciones en proceso y accesos rápidos.
 - `/cliente/reparaciones`: `Tabs` En proceso / Terminadas; tarjeta o fila con dispositivo, estado (`OrderStatusBadge`), progreso y fecha estimada.
 - `/cliente/reparaciones/:id`: `Timeline`, datos del dispositivo, costos, abonos y saldo, fotos, garantía; botón "Dejar reseña" (`Rating` + comentario) **solo si `ENTREGADO` y sin reseña**; si la orden está `ESPERANDO_APROBACION` mostrar un aviso ("El taller espera tu confirmación; escríbenos por el chat"). La cotización se aprueba o rechaza en `/cliente/cotizar`. **Opcional:** con la orden en `ESPERANDO_APROBACION` se pueden mostrar los botones "Aprobar" / "Rechazar" (con motivo opcional) que llaman a `PATCH /api/ordenes/{id}/respuesta`; el aviso del chat se mantiene.
 - `/cliente/dispositivos`: lista, crear, editar y desactivar (modal).
@@ -281,7 +299,7 @@ Toda lista maneja **carga** (skeleton), **vacío** (`EmptyState`) y **error**. T
 - `/cliente/domicilio`: lista de solicitudes y formulario (tipo recogida/entrega, orden, dirección, barrio, referencias, ventana horaria). Al crear, mostrar el botón "Enviar por WhatsApp" que abre `whatsappUrl` en pestaña nueva. Botón "Cancelar" con motivo (obligatorio) solo mientras esté `PENDIENTE` o `CONFIRMADA`. En el formulario, "Entrega" solo se ofrece para órdenes `REPARADO` y "Recogida" para órdenes `RECIBIDO` o sin orden.
 - `/cliente/tienda`: una sección por marca (acordeón o pestañas), filtros por modelo y categoría, buscador; cada enlace se abre en pestaña nueva con `rel="noopener noreferrer"`.
 - `/cliente/chat`: conversación única con el técnico (burbujas con hora, campo de envío, no leídos).
-- `/cliente/notificaciones`, `/cliente/perfil` (datos y preferencias de canales).
+- `/cliente/notificaciones` (lista paginada, marcar una o todas como leídas; clic abre `enlaceInterno`), `/cliente/perfil` (datos y preferencias de canales: tres interruptores `APP`, `CORREO` y `TELEGRAM` con campo de ID de chat; aclarar que hoy solo la app envía avisos). La campana de la cabecera usa el contador de no leídas.
 
 **Técnico**
 - `/taller/inicio`: `StatCard` (órdenes en proceso, entregas de hoy, alertas de stock, satisfacción) y lista de próximas entregas por prioridad.
@@ -289,7 +307,7 @@ Toda lista maneja **carga** (skeleton), **vacío** (`EmptyState`) y **error**. T
 - `/taller/reparaciones/:id`: cambio de estado (solo transiciones válidas), prioridad, diagnóstico, **materiales usados** (agregar y ver costo), fotos, abonos, `Timeline`.
 - `/taller/calendario`: vista de semana (y mes) construida con CSS Grid con los `EventoCalendario` (cada trabajo de `inicio` a `fin`, un trabajo largo cruza varios días), `PriorityBadge`; clic abre la orden. Pide los datos con `desde` y `hasta` de la semana o mes visible.
 - `/taller/chat`: lista de clientes (con no leídos) + conversación seleccionada; botón "Avisar por WhatsApp" (`wa.me`).
-- `/taller/noticias`: crear, editar y eliminar noticias/promociones (título, texto, enlace, vigencia).
+- `/taller/noticias`: crear, editar y eliminar noticias/promociones (título, texto, enlace, imagen, vigencia). Muestra todas, con una etiqueta "Vencida" cuando `vigente` es `false`; no se puede poner una vigencia en el pasado.
 - `/taller/materiales`: inventario (stock, mínimo, `StockBadge`), registrar compra (cantidad y costo), alertas destacadas arriba.
 - `/taller/servicios` y `/taller/configuracion`: catálogo de servicios (horas y materiales); tarifa por hora, margen %, horas por día, horario, contacto de la mensajería.
 - `/taller/domicilios`: solicitudes (filtro por estado) con las acciones válidas según el tipo: Confirmar → Marcar recogida (o entregada). El técnico no cancela.

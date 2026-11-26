@@ -4,6 +4,7 @@ import com.repairsystem.api.domain.EstadoOrden;
 import com.repairsystem.api.domain.Material;
 import com.repairsystem.api.domain.MaterialOrden;
 import com.repairsystem.api.domain.OrdenReparacion;
+import com.repairsystem.api.domain.TipoNotificacion;
 import com.repairsystem.api.presentation.dto.MaterialDtos.UsarMaterialRequest;
 import com.repairsystem.api.presentation.dto.OrdenDtos.MaterialUsadoResponse;
 import com.repairsystem.api.presentation.error.ApiException;
@@ -23,12 +24,15 @@ public class OrdenMaterialService {
     private final OrdenReparacionRepository ordenes;
     private final MaterialRepository materiales;
     private final MaterialOrdenRepository materialesOrden;
+    private final Notificador notificador;
 
     public OrdenMaterialService(
-            OrdenReparacionRepository ordenes, MaterialRepository materiales, MaterialOrdenRepository materialesOrden) {
+            OrdenReparacionRepository ordenes, MaterialRepository materiales, MaterialOrdenRepository materialesOrden,
+            Notificador notificador) {
         this.ordenes = ordenes;
         this.materiales = materiales;
         this.materialesOrden = materialesOrden;
+        this.notificador = notificador;
     }
 
     @Transactional(readOnly = true)
@@ -52,7 +56,14 @@ public class OrdenMaterialService {
             throw new ApiException(HttpStatus.CONFLICT,
                     "Stock insuficiente de " + material.getNombre() + " (disponible: " + material.getStock().stripTrailingZeros().toPlainString() + ")");
         }
+        boolean estabaBien = material.getStock().compareTo(material.getStockMinimo()) > 0;
         material.setStock(material.getStock().subtract(r.cantidad()));
+        if (estabaBien && material.getStock().compareTo(material.getStockMinimo()) <= 0) {
+            notificador.aTecnicos(TipoNotificacion.STOCK_BAJO, "Material por agotarse",
+                    material.getNombre() + " quedó en " + material.getStock().stripTrailingZeros().toPlainString()
+                            + " (mínimo " + material.getStockMinimo().stripTrailingZeros().toPlainString() + ").",
+                    "/taller/materiales");
+        }
 
         MaterialOrden uso = new MaterialOrden();
         uso.setOrden(orden);
