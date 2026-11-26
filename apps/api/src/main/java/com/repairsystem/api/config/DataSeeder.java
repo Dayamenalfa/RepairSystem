@@ -3,6 +3,7 @@ package com.repairsystem.api.config;
 import com.repairsystem.api.domain.Cliente;
 import com.repairsystem.api.domain.ConfiguracionTaller;
 import com.repairsystem.api.domain.Dispositivo;
+import com.repairsystem.api.domain.EstadoDomicilio;
 import com.repairsystem.api.domain.EstadoOrden;
 import com.repairsystem.api.domain.Material;
 import com.repairsystem.api.domain.MaterialOrden;
@@ -12,10 +13,13 @@ import com.repairsystem.api.domain.Pago;
 import com.repairsystem.api.domain.OrdenEstadoHistorial;
 import com.repairsystem.api.domain.OrdenReparacion;
 import com.repairsystem.api.domain.Prioridad;
+import com.repairsystem.api.domain.Resena;
 import com.repairsystem.api.domain.Rol;
 import com.repairsystem.api.domain.ServicioCatalogo;
+import com.repairsystem.api.domain.SolicitudDomicilio;
 import com.repairsystem.api.domain.Tecnico;
 import com.repairsystem.api.domain.TipoDispositivo;
+import com.repairsystem.api.domain.TipoDomicilio;
 import com.repairsystem.api.domain.Usuario;
 import com.repairsystem.api.domain.EstadoUsuario;
 import com.repairsystem.api.domain.Verificacion;
@@ -27,10 +31,14 @@ import com.repairsystem.api.repository.MaterialRepository;
 import com.repairsystem.api.repository.OrdenEstadoHistorialRepository;
 import com.repairsystem.api.repository.OrdenReparacionRepository;
 import com.repairsystem.api.repository.PagoRepository;
+import com.repairsystem.api.repository.ResenaRepository;
 import com.repairsystem.api.repository.ServicioCatalogoRepository;
+import com.repairsystem.api.repository.SolicitudDomicilioRepository;
 import com.repairsystem.api.repository.TecnicoRepository;
 import com.repairsystem.api.repository.UsuarioRepository;
+import com.repairsystem.api.service.AgendaService;
 import com.repairsystem.api.service.CodigoSeguimientoGenerator;
+import com.repairsystem.api.service.WhatsAppEnlace;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalTime;
@@ -72,6 +80,9 @@ public class DataSeeder implements ApplicationRunner {
     private final PagoRepository pagos;
     private final ConfiguracionTallerRepository configuraciones;
     private final ServicioCatalogoRepository servicios;
+    private final ResenaRepository resenas;
+    private final SolicitudDomicilioRepository domicilios;
+    private final AgendaService agenda;
     private final PasswordEncoder encoder;
     private final String adminEmail;
     private final String adminPassword;
@@ -90,6 +101,9 @@ public class DataSeeder implements ApplicationRunner {
             PagoRepository pagos,
             ConfiguracionTallerRepository configuraciones,
             ServicioCatalogoRepository servicios,
+            ResenaRepository resenas,
+            SolicitudDomicilioRepository domicilios,
+            AgendaService agenda,
             PasswordEncoder encoder,
             @Value("${app.seed.admin-email:}") String adminEmail,
             @Value("${app.seed.admin-password:}") String adminPassword,
@@ -106,6 +120,9 @@ public class DataSeeder implements ApplicationRunner {
         this.pagos = pagos;
         this.configuraciones = configuraciones;
         this.servicios = servicios;
+        this.resenas = resenas;
+        this.domicilios = domicilios;
+        this.agenda = agenda;
         this.encoder = encoder;
         this.adminEmail = adminEmail;
         this.adminPassword = adminPassword;
@@ -128,6 +145,41 @@ public class DataSeeder implements ApplicationRunner {
             sembrarOrdenes(cliente, tecnico);
         }
         sembrarTaller(tecnico);
+        sembrarComplementos();
+        agenda.replanificar();
+    }
+
+    /** Una reseña (de la reparación entregada) y una recogida a domicilio pendiente (de la recién recibida). */
+    private void sembrarComplementos() {
+        List<OrdenReparacion> todas = ordenes.findAll();
+        if (resenas.count() == 0) {
+            todas.stream().filter(o -> o.getEstado() == EstadoOrden.ENTREGADO).findFirst().ifPresent(o -> {
+                Resena r = new Resena();
+                r.setOrden(o);
+                r.setCliente(o.getDispositivo().getCliente());
+                r.setCalificacion((short) 5);
+                r.setComentario("Quedó como nuevo y me lo entregaron a tiempo.");
+                resenas.save(r);
+                log.info("Reseña de ejemplo creada");
+            });
+        }
+        if (domicilios.count() == 0) {
+            todas.stream().filter(o -> o.getEstado() == EstadoOrden.RECIBIDO).findFirst().ifPresent(o -> {
+                SolicitudDomicilio d = new SolicitudDomicilio();
+                d.setOrden(o);
+                d.setCliente(o.getDispositivo().getCliente());
+                d.setTipo(TipoDomicilio.RECOGIDA);
+                d.setEstado(EstadoDomicilio.PENDIENTE);
+                d.setDireccion("Calle 15 # 10-20");
+                d.setBarrio("Centro");
+                d.setReferencias("Frente a la panadería, casa de rejas negras");
+                d.setVentanaHoraria("2:00 p. m. a 5:00 p. m.");
+                d.setWhatsappUrl(WhatsAppEnlace.url("573001112233",
+                        "Hola, solicito una recogida a domicilio. Dirección: Calle 15 # 10-20, barrio Centro."));
+                domicilios.save(d);
+                log.info("Solicitud de domicilio de ejemplo creada");
+            });
+        }
     }
 
     /** Configuración de precios y un catálogo de servicios de ejemplo para probar las cotizaciones. */

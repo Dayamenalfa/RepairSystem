@@ -6,7 +6,6 @@ import com.repairsystem.api.domain.Cotizacion;
 import com.repairsystem.api.domain.Dispositivo;
 import com.repairsystem.api.domain.EstadoCotizacion;
 import com.repairsystem.api.domain.EstadoOrden;
-import com.repairsystem.api.domain.GrupoEstado;
 import com.repairsystem.api.domain.Material;
 import com.repairsystem.api.domain.MaterialRequerido;
 import com.repairsystem.api.domain.OrdenEstadoHistorial;
@@ -35,7 +34,6 @@ import com.repairsystem.api.security.AuthenticatedUser;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -71,6 +69,7 @@ public class CotizacionService {
     private final UsuarioRepository usuarios;
     private final CodigoSeguimientoGenerator generador;
     private final ConfiguracionService configuracion;
+    private final AgendaService agenda;
 
     public CotizacionService(
             CotizacionRepository cotizaciones,
@@ -82,7 +81,8 @@ public class CotizacionService {
             OrdenEstadoHistorialRepository historial,
             UsuarioRepository usuarios,
             CodigoSeguimientoGenerator generador,
-            ConfiguracionService configuracion) {
+            ConfiguracionService configuracion,
+            AgendaService agenda) {
         this.cotizaciones = cotizaciones;
         this.clientes = clientes;
         this.dispositivos = dispositivos;
@@ -93,6 +93,7 @@ public class CotizacionService {
         this.usuarios = usuarios;
         this.generador = generador;
         this.configuracion = configuracion;
+        this.agenda = agenda;
     }
 
     // ---- consultas ----
@@ -268,6 +269,7 @@ public class CotizacionService {
         o.setCostoManoObra(manoObra);
         o.setGarantiaDias(config.getGarantiaDiasPorDefecto());
         ordenes.save(o);
+        agenda.replanificar();
 
         OrdenEstadoHistorial h = new OrdenEstadoHistorial();
         h.setOrden(o);
@@ -286,18 +288,7 @@ public class CotizacionService {
         Instant ahora = Instant.now();
         c.setEstado(EstadoCotizacion.COTIZADA);
         c.setVigenteHasta(ahora.plus(VIGENCIA_DIAS, ChronoUnit.DAYS));
-        c.setFechaEntregaEstimada(fechaDeEntrega(config, c.getHorasEstimadas(), ahora));
-    }
-
-    /** Horas ya comprometidas en órdenes sin terminar + las de este trabajo, repartidas por el horario del taller. */
-    private Instant fechaDeEntrega(ConfiguracionTaller config, BigDecimal horas, Instant desde) {
-        List<EstadoOrden> enCola = new ArrayList<>(EstadoOrden.delGrupo(GrupoEstado.NO_INICIADA));
-        enCola.addAll(EstadoOrden.delGrupo(GrupoEstado.EN_PROCESO));
-        BigDecimal pendientes = ordenes.sumarHorasEstimadas(enCola);
-        BigDecimal total = (pendientes == null ? BigDecimal.ZERO : pendientes).add(horas);
-        return PlanificadorEntrega.calcular(
-                desde, total, config.getHorasPorDia(), ConfiguracionService.diasLaborales(config),
-                config.getHoraInicio(), config.getHoraFin(), PlanificadorEntrega.ZONA);
+        c.setFechaEntregaEstimada(agenda.fechaParaNuevoTrabajo(config, c.getHorasEstimadas(), ahora));
     }
 
     private BigDecimal costoMateriales(ServicioCatalogo s) {

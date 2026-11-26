@@ -27,3 +27,8 @@ Decisiones tomadas por el equipo. Si una decisión cambia, se agrega una fila nu
 | D-21 | **Eliminar un servicio del catálogo lo desactiva** (`activo = false`) | Las cotizaciones hechas lo referencian |
 | D-22 | **La configuración que ve el cliente oculta tarifa y margen** | Son datos internos del taller. El cliente ve el desglose de cada cotización |
 | D-23 | **El "taller" de las cotizaciones es el técnico aprobado más antiguo** | Consecuencia de D-02 (un solo taller). Con más técnicos habría que elegir taller |
+| D-24 | **La agenda atiende las órdenes activas en cola**, por prioridad (`URGENTE` primero) y, a igual prioridad, por fecha de ingreso; cada una ocupa sus horas estimadas dentro del horario del taller. Se recalcula al crear, cambiar estado o prioridad, ajustar horas o responder una aprobación | Cumple D-06 con una regla simple y predecible. Si el técnico sube una prioridad, las demás fechas se corren solas |
+| D-25 | **La fecha de una cotización es prudente** (suma todas las órdenes activas); al aprobarla, la agenda real puede adelantarla | Evita prometer fechas que dependan de prioridades futuras |
+| D-26 | **Domicilio: entrega solo con el equipo `REPARADO`, recogida solo antes de que el taller lo tenga; el cliente solo cancela; el técnico avanza paso a paso** | Mantiene coherente el estado del domicilio con el de la orden |
+| D-27 | **El cliente puede aprobar o rechazar una orden en `ESPERANDO_APROBACION`** (rechazar la cancela). El técnico fija horas y mano de obra con `PATCH /api/ordenes/{id}/costos` | Cierra el hueco de los costos extra después del diagnóstico. En el frontend el botón es opcional: también se puede acordar por chat |
+
