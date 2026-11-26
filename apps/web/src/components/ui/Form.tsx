@@ -109,7 +109,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
 })
 
 interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
-  label: string
+  label: ReactNode // <-- CAMBIO: Ahora acepta ReactNode para permitir enlaces
   hint?: string
   error?: string
 }
