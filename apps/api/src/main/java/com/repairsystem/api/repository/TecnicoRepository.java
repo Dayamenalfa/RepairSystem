@@ -13,5 +13,8 @@ public interface TecnicoRepository extends JpaRepository<Tecnico, Long> {
 
     Optional<Tecnico> findByUsuarioId(Long usuarioId);
 
+    /** El taller de la versión inicial (D-02): el técnico aprobado más antiguo. */
+    Optional<Tecnico> findFirstByVerificacionOrderByIdAsc(Verificacion verificacion);
+
     Page<Tecnico> findByVerificacion(Verificacion verificacion, Pageable pageable);
 }

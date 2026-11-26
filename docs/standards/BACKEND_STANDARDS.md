@@ -143,6 +143,30 @@ curl -s -X PATCH http://localhost:8080/api/admin/tecnicos/3/verificacion \
   -d '{"decision":"APROBADO"}'
 ```
 
+### 7.1 Probar cotizaciones a mano (con los datos de ejemplo del perfil `dev`)
+
+```bash
+# 1. Iniciar sesión como cliente y guardar el token
+curl -s -X POST http://localhost:8080/api/auth/login -H "Content-Type: application/json" \
+  -d '{"email":"cliente@demo.com","password":"Demo1234"}'
+TOKEN="pega-aqui-el-token"
+
+# 2. Ver las opciones del formulario y pedir una cotización que sí está en el catálogo
+curl -s http://localhost:8080/api/catalogo/opciones -H "Authorization: Bearer $TOKEN"
+curl -s -X POST http://localhost:8080/api/cotizaciones -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"tipoDispositivo":"CELULAR","marca":"Samsung","modelo":"Galaxy A54","problema":"Cambio de pantalla"}'
+# Resultado esperado: estado COTIZADA y total 288000 = (180000 + 2 h x 30000) x 1,20
+
+# 3. Aprobarla (cambia el 1 por el id que salió): crea la orden y devuelve ordenId y codigoSeguimiento
+curl -s -X PATCH http://localhost:8080/api/cotizaciones/1/respuesta -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"accion":"APROBAR"}'
+
+# 4. Un problema que no está en el catálogo queda PENDIENTE_REVISION; el técnico (otro token) lo cotiza
+curl -s -X PATCH http://localhost:8080/api/cotizaciones/2 -H "Authorization: Bearer $TOKEN_TECNICO" \
+  -H "Content-Type: application/json" -d '{"horasEstimadas":3,"costoMateriales":50000}'
+```
+
 ## 8. Agregar un módulo nuevo
 
 1. Revisar el contrato (`docs/architecture/contrato-api.md`) y la tabla ya creada en las migraciones.
@@ -162,7 +186,8 @@ curl -s -X PATCH http://localhost:8080/api/admin/tecnicos/3/verificacion \
 | Inventario de materiales, proveedores y uso por orden (RF-016) | Listo. Falta el panel de estadísticas de gastos |
 | Pagos y abonos (RF-018) | Listo |
 | Recuperación de contraseña (RF-004) | Pendiente (requiere envío de correo) |
-| Configuración del taller y catálogo de servicios (RF-008) | Pendiente |
-| Cotización, domicilio, calendario, chat, noticias, tienda, reseñas, estadísticas, notificaciones | Pendientes |
+| Configuración del taller y catálogo de servicios (RF-008) | Listo |
+| Cotización con aprobación del cliente (RF-009) | Listo. La fecha de entrega usa la cola de órdenes; la asignación por prioridad es del calendario (RF-011) |
+| Domicilio, calendario, chat, noticias, tienda, reseñas, estadísticas, notificaciones | Pendientes |
 
-Con `app.seed.demo-users=true` (perfil `dev`) se crean, además de los usuarios de prueba, 3 dispositivos y 4 órdenes de ejemplo para `cliente@demo.com` en distintos estados, 4 materiales (dos en alerta de stock) y abonos en dos órdenes.
+Con `app.seed.demo-users=true` (perfil `dev`) se crean, además de los usuarios de prueba, 3 dispositivos y 4 órdenes de ejemplo para `cliente@demo.com` en distintos estados, 4 materiales (dos en alerta de stock) y abonos en dos órdenes. También la configuración del taller (tarifa 30.000 por hora, margen 20 %, 6 horas por día) y 4 servicios de catálogo (cambio de pantalla Samsung Galaxy A54, cambio de batería Samsung, mantenimiento Lenovo y limpieza PlayStation 5).

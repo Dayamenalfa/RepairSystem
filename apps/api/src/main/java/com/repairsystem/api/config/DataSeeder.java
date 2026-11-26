@@ -1,35 +1,44 @@
 package com.repairsystem.api.config;
 
 import com.repairsystem.api.domain.Cliente;
+import com.repairsystem.api.domain.ConfiguracionTaller;
 import com.repairsystem.api.domain.Dispositivo;
 import com.repairsystem.api.domain.EstadoOrden;
 import com.repairsystem.api.domain.Material;
 import com.repairsystem.api.domain.MaterialOrden;
+import com.repairsystem.api.domain.MaterialRequerido;
 import com.repairsystem.api.domain.MetodoPago;
 import com.repairsystem.api.domain.Pago;
 import com.repairsystem.api.domain.OrdenEstadoHistorial;
 import com.repairsystem.api.domain.OrdenReparacion;
 import com.repairsystem.api.domain.Prioridad;
 import com.repairsystem.api.domain.Rol;
+import com.repairsystem.api.domain.ServicioCatalogo;
 import com.repairsystem.api.domain.Tecnico;
 import com.repairsystem.api.domain.TipoDispositivo;
 import com.repairsystem.api.domain.Usuario;
 import com.repairsystem.api.domain.EstadoUsuario;
 import com.repairsystem.api.domain.Verificacion;
 import com.repairsystem.api.repository.ClienteRepository;
+import com.repairsystem.api.repository.ConfiguracionTallerRepository;
 import com.repairsystem.api.repository.DispositivoRepository;
 import com.repairsystem.api.repository.MaterialOrdenRepository;
 import com.repairsystem.api.repository.MaterialRepository;
 import com.repairsystem.api.repository.OrdenEstadoHistorialRepository;
 import com.repairsystem.api.repository.OrdenReparacionRepository;
 import com.repairsystem.api.repository.PagoRepository;
+import com.repairsystem.api.repository.ServicioCatalogoRepository;
 import com.repairsystem.api.repository.TecnicoRepository;
 import com.repairsystem.api.repository.UsuarioRepository;
 import com.repairsystem.api.service.CodigoSeguimientoGenerator;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -61,6 +70,8 @@ public class DataSeeder implements ApplicationRunner {
     private final MaterialRepository materiales;
     private final MaterialOrdenRepository materialesOrden;
     private final PagoRepository pagos;
+    private final ConfiguracionTallerRepository configuraciones;
+    private final ServicioCatalogoRepository servicios;
     private final PasswordEncoder encoder;
     private final String adminEmail;
     private final String adminPassword;
@@ -77,6 +88,8 @@ public class DataSeeder implements ApplicationRunner {
             MaterialRepository materiales,
             MaterialOrdenRepository materialesOrden,
             PagoRepository pagos,
+            ConfiguracionTallerRepository configuraciones,
+            ServicioCatalogoRepository servicios,
             PasswordEncoder encoder,
             @Value("${app.seed.admin-email:}") String adminEmail,
             @Value("${app.seed.admin-password:}") String adminPassword,
@@ -91,6 +104,8 @@ public class DataSeeder implements ApplicationRunner {
         this.materiales = materiales;
         this.materialesOrden = materialesOrden;
         this.pagos = pagos;
+        this.configuraciones = configuraciones;
+        this.servicios = servicios;
         this.encoder = encoder;
         this.adminEmail = adminEmail;
         this.adminPassword = adminPassword;
@@ -112,6 +127,56 @@ public class DataSeeder implements ApplicationRunner {
         if (ordenes.count() == 0) {
             sembrarOrdenes(cliente, tecnico);
         }
+        sembrarTaller(tecnico);
+    }
+
+    /** Configuración de precios y un catálogo de servicios de ejemplo para probar las cotizaciones. */
+    private void sembrarTaller(Tecnico tecnico) {
+        if (configuraciones.findByTecnicoId(tecnico.getId()).isEmpty()) {
+            ConfiguracionTaller c = new ConfiguracionTaller();
+            c.setTecnico(tecnico);
+            c.setTarifaHora(new BigDecimal("30000.00"));
+            c.setMargenPorcentaje(new BigDecimal("20.00"));
+            c.setHorasPorDia(new BigDecimal("6.0"));
+            c.setDiasLaborales("LUN,MAR,MIE,JUE,VIE");
+            c.setHoraInicio(LocalTime.of(8, 0));
+            c.setHoraFin(LocalTime.of(17, 0));
+            c.setTelefonoWhatsapp("573007654321");
+            c.setMensajeriaNombre("Mensajería Demo");
+            c.setMensajeriaWhatsapp("573001112233");
+            c.setGarantiaDiasPorDefecto(30);
+            configuraciones.save(c);
+            log.info("Configuración del taller de ejemplo creada");
+        }
+        if (servicios.count() == 0) {
+            Map<String, Material> inventario = materiales.findAll().stream()
+                    .collect(Collectors.toMap(Material::getNombre, Function.identity(), (a, b) -> a));
+            servicio(tecnico, TipoDispositivo.CELULAR, "Samsung", "Galaxy A54", "Cambio de pantalla", "2",
+                    inventario.get("Pantalla Samsung A54"), "1");
+            servicio(tecnico, TipoDispositivo.CELULAR, "Samsung", null, "Cambio de batería", "1.5",
+                    inventario.get("Batería universal para celular"), "1");
+            servicio(tecnico, TipoDispositivo.PORTATIL, "Lenovo", null, "Mantenimiento y cambio de pasta térmica", "2",
+                    inventario.get("Pasta térmica"), "1");
+            servicio(tecnico, TipoDispositivo.CONSOLA, "Sony", "PlayStation 5", "Limpieza y mantenimiento", "1.5",
+                    inventario.get("Kit de limpieza para consolas"), "1");
+            log.info("Catálogo de servicios de ejemplo creado");
+        }
+    }
+
+    private void servicio(Tecnico tecnico, TipoDispositivo tipo, String marca, String modelo, String problema,
+                          String horas, Material material, String cantidad) {
+        ServicioCatalogo s = new ServicioCatalogo();
+        s.setTecnico(tecnico);
+        s.setTipoDispositivo(tipo);
+        s.setMarca(marca);
+        s.setModelo(modelo);
+        s.setProblema(problema);
+        s.setHorasEstimadas(new BigDecimal(horas));
+        s.setActivo(true);
+        if (material != null) {
+            s.getMateriales().add(new MaterialRequerido(material.getId(), new BigDecimal(cantidad)));
+        }
+        servicios.save(s);
     }
 
     private Cliente clienteDemo() {

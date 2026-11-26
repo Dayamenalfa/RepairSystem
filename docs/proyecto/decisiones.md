@@ -22,3 +22,8 @@ Decisiones tomadas por el equipo. Si una decisión cambia, se agrega una fila nu
 | D-16 | **Autenticación con JWT (HS256)**, sesión sin estado, rol dentro del token y comprobación de cuenta activa en cada petición | Requisito de RF-001; permite desactivar usuarios con efecto inmediato |
 | D-17 | **El esquema lo crean migraciones de Flyway** (V1 a V3 ya cubren las 25 tablas); Hibernate solo valida. No se edita una migración fusionada | Todo el equipo y el despliegue obtienen exactamente la misma base de datos |
 | D-18 | **Certificados de técnicos guardados en disco** (`uploads/`) en desarrollo; en producción se usará almacenamiento externo (por definir) | El disco de los servicios gratuitos se borra al reiniciar |
+| D-19 | **Cotizaciones vigentes 7 días.** Pasado el plazo pasan a `VENCIDA` y no se pueden aprobar; el técnico puede volver a cotizarlas | Evita aprobar precios viejos. El plazo es una constante del servicio, fácil de cambiar |
+| D-20 | **La orden creada al aprobar hereda el precio aprobado:** `costoManoObra = total aprobado − materiales cotizados`; los materiales reales se suman al registrarlos | El cliente paga lo que aprobó aunque el técnico registre los materiales después |
+| D-21 | **Eliminar un servicio del catálogo lo desactiva** (`activo = false`) | Las cotizaciones hechas lo referencian |
+| D-22 | **La configuración que ve el cliente oculta tarifa y margen** | Son datos internos del taller. El cliente ve el desglose de cada cotización |
+| D-23 | **El "taller" de las cotizaciones es el técnico aprobado más antiguo** | Consecuencia de D-02 (un solo taller). Con más técnicos habría que elegir taller |

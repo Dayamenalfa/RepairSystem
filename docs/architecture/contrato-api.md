@@ -97,11 +97,11 @@ Transiciones de estado permitidas: `RECIBIDO → EN_DIAGNOSTICO → ESPERANDO_AP
 
 | Método | Ruta | Rol | Descripción |
 |--------|------|-----|-------------|
-| GET | `/api/taller/configuracion` | Técnico, Cliente (parcial) | Tarifa, margen, horas por día, horario, contacto |
+| GET | `/api/taller/configuracion` | Técnico, Cliente (parcial) | Tarifa, margen, horas por día, horario, contacto. El cliente recibe `tarifaHora` y `margenPorcentaje` en `null` |
 | PUT | `/api/taller/configuracion` | Técnico | Actualiza la configuración |
-| GET | `/api/servicios` | Técnico | Catálogo de servicios |
-| POST / PUT / DELETE | `/api/servicios`, `/api/servicios/{id}` | Técnico | Administra el catálogo |
-| GET | `/api/catalogo/opciones` | Cliente | `{ tipos, marcas, modelosPorMarca, problemas }` para el formulario de cotización |
+| GET | `/api/servicios` | Técnico | Catálogo de servicios (activos; `?incluirInactivos=true` para todos) |
+| POST / PUT / DELETE | `/api/servicios`, `/api/servicios/{id}` | Técnico | Administra el catálogo. `DELETE` **desactiva** el servicio (`204`) |
+| GET | `/api/catalogo/opciones` | Cliente, Técnico | `{ tipos, marcas, modelosPorMarca, problemas, servicios }` para el formulario de cotización |
 | POST | `/api/cotizaciones` | Cliente | Solicita una cotización. Responde `COTIZADA` con precio y fecha, o `PENDIENTE_REVISION` |
 | GET | `/api/cotizaciones` | Cliente, Técnico | Lista |
 | GET | `/api/cotizaciones/{id}` | Cliente, Técnico | Detalle con desglose |
@@ -195,3 +195,54 @@ Transiciones de estado permitidas: `RECIBIDO → EN_DIAGNOSTICO → ESPERANDO_AP
 | `POST /api/ordenes/{id}/pagos` | Técnico. `{ monto, metodo, notas? }` → `201` con el mismo formato. `409` si el abono supera el saldo o la orden está cancelada |
 
 El detalle de la orden (`GET /api/ordenes/{id}`) ya trae `materiales` y `pagos` reales, y `costoMateriales`, `total` y `saldoPendiente` se calculan con ellos: `total = costoManoObra + costoMateriales` y `saldoPendiente = total − abonos`.
+
+## Configuración, catálogo y cotizaciones (RF-008, RF-009)
+
+### Configuración del taller
+
+`PUT /api/taller/configuracion` (técnico) recibe y `GET` devuelve:
+
+```json
+{
+  "tarifaHora": 30000, "margenPorcentaje": 20, "horasPorDia": 6,
+  "horaInicio": "08:00", "horaFin": "17:00",
+  "diasLaborales": ["LUN", "MAR", "MIE", "JUE", "VIE"],
+  "telefonoWhatsapp": "573007654321", "mensajeriaNombre": "Servi Flash", "mensajeriaWhatsapp": "573001112233",
+  "garantiaDiasPorDefecto": 30
+}
+```
+
+- Días válidos: `LUN`, `MAR`, `MIE`, `JUE`, `VIE`, `SAB`, `DOM`. Horas en formato `HH:mm`. Los teléfonos admiten de 10 a 15 dígitos (con `+` opcional) o vacío.
+- `400` si `horaInicio` no es anterior a `horaFin`, si las `horasPorDia` no caben en la jornada, o si algún día no es válido.
+- Si el técnico aún no tiene configuración, el `GET` la crea con valores por defecto (tarifa 0, margen 20 %, 6 h por día, lunes a viernes de 08:00 a 17:00, garantía 30 días). Con tarifa 0 las cotizaciones no se calculan solas.
+- Para el **cliente**, `GET` responde `404` mientras no haya un técnico aprobado, y devuelve `tarifaHora` y `margenPorcentaje` como `null` (son datos internos).
+
+### Catálogo de servicios
+
+| Petición | Cuerpo / respuesta |
+|----------|--------------------|
+| `POST /api/servicios`, `PUT /api/servicios/{id}` | `{ tipoDispositivo, marca, modelo?, problema, horasEstimadas, materiales?: [{ materialId, cantidad }], activo? }` → `ServicioCatalogo`. `modelo` vacío significa "cualquier modelo de la marca". `400` si un material no existe o está repetido |
+| `GET /api/servicios` | Arreglo de `{ id, tipoDispositivo, marca, modelo, problema, horasEstimadas, materiales: [{ materialId, nombre, cantidad, costoUnitario }], costoMateriales, activo }` |
+| `DELETE /api/servicios/{id}` | `204`. No borra: pone `activo = false` porque las cotizaciones ya hechas lo referencian. Se reactiva con `PUT` y `activo: true` |
+| `GET /api/catalogo/opciones` | `{ tipos: TipoDispositivo[], marcas: string[], modelosPorMarca: { [marca]: string[] }, problemas: string[], servicios: [{ id, tipoDispositivo, marca, modelo, problema }] }`. Sale de los servicios activos. `servicios` permite filtrar en cascada (tipo → marca → modelo → problema). El cliente puede escribir libremente una marca, modelo o problema que no esté: la cotización queda `PENDIENTE_REVISION` |
+
+### Cotizaciones
+
+| Petición | Cuerpo / respuesta |
+|----------|--------------------|
+| `POST /api/cotizaciones` (cliente) | `{ dispositivoId?, tipoDispositivo?, marca?, modelo?, problema, descripcion? }` → `201` `Cotizacion`. Con `dispositivoId` (un dispositivo activo del cliente) el tipo, la marca y el modelo se toman de ese dispositivo; sin él los tres son obligatorios (`400`) |
+| `GET /api/cotizaciones` | Cliente: las suyas. Técnico: todas. Filtro `estado`. `Page<Cotizacion>`, más recientes primero |
+| `GET /api/cotizaciones/{id}` | Cliente (`404` si es ajena) y técnico |
+| `PATCH /api/cotizaciones/{id}` (técnico) | `{ horasEstimadas?, costoMateriales?, costoManoObra?, margenPorcentaje? }`. Lo que no se envía conserva su valor. Recalcula, deja la cotización `COTIZADA`, reinicia la vigencia y recalcula la fecha. `409` si ya está `APROBADA` o `RECHAZADA`; `400` si queda sin horas o con total 0. Sin `costoManoObra` se usa `horas × tarifa` |
+| `PATCH /api/cotizaciones/{id}/respuesta` (cliente) | `{ accion: 'APROBAR' \| 'RECHAZAR' }` → `Cotizacion`. Aprobar crea la orden y responde con `ordenId` y `codigoSeguimiento` |
+
+`Cotizacion`: `{ id, estado, tipoDispositivo, marca, modelo, problema, descripcion, costoMateriales, costoManoObra, margenPorcentaje, total, horasEstimadas, fechaEntregaEstimada, vigenteHasta, fechaCreacion, clienteNombre, dispositivoId, ordenId, codigoSeguimiento }`. `ordenId` y `codigoSeguimiento` solo vienen si fue aprobada; `fechaEntregaEstimada` y `vigenteHasta` son `null` mientras esté `PENDIENTE_REVISION`.
+
+**Reglas**
+
+- **Cálculo automático:** si el catálogo tiene un servicio activo que coincide en tipo, marca y problema (sin distinguir mayúsculas ni tildes; si hay uno para el modelo exacto se prefiere sobre el de "cualquier modelo") y la tarifa por hora es mayor que 0, la cotización nace `COTIZADA` con `total = (costoMateriales + horasEstimadas × tarifaHora) × (1 + margenPorcentaje / 100)`, redondeado a 2 decimales. Si no, nace `PENDIENTE_REVISION` con todo en 0 y el técnico la completa con `PATCH`.
+- **Vigencia:** 7 días desde que se emite. Pasado ese plazo pasa a `VENCIDA` (se actualiza al consultar). Una cotización `VENCIDA` no se puede aprobar (`409`); el técnico puede volver a cotizarla con `PATCH`.
+- **Fecha de entrega estimada:** el taller trabaja `horasPorDia` horas en cada día laboral, desde `horaInicio` y sin pasar de `horaFin`. Se suman las horas estimadas de las órdenes que aún no terminan (estados `RECIBIDO` a `EN_REPARACION`) más las de este trabajo. Zona horaria `America/Bogota`.
+- **Aprobar:** solo si está `COTIZADA` y vigente (`409` en otro caso). Crea la orden en estado `RECIBIDO` con la garantía por defecto del taller, el código de seguimiento y la fecha estimada de la cotización. Si la cotización no tenía dispositivo, se registra uno nuevo para el cliente. La orden hereda el precio aprobado: `costoManoObra = total − costoMateriales cotizados`; así, al registrar los materiales usados, el `total` de la orden vuelve al precio aprobado.
+- **Rechazar:** permitido en `COTIZADA` y `PENDIENTE_REVISION`; `409` en cualquier otro estado.
+- La aprobación de una **cotización** es distinta del estado `ESPERANDO_APROBACION` de una **orden**: este último lo pone el técnico y hoy no tiene endpoint de respuesta del cliente.
