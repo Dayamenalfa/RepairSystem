@@ -2,6 +2,8 @@ package com.repairsystem.api.config;
 
 import com.repairsystem.api.domain.Cliente;
 import com.repairsystem.api.domain.ConfiguracionTaller;
+import com.repairsystem.api.domain.Conversacion;
+import com.repairsystem.api.domain.Mensaje;
 import com.repairsystem.api.domain.CategoriaTienda;
 import com.repairsystem.api.domain.Dispositivo;
 import com.repairsystem.api.domain.EnlaceTienda;
@@ -30,6 +32,8 @@ import com.repairsystem.api.domain.EstadoUsuario;
 import com.repairsystem.api.domain.Verificacion;
 import com.repairsystem.api.repository.ClienteRepository;
 import com.repairsystem.api.repository.ConfiguracionTallerRepository;
+import com.repairsystem.api.repository.ConversacionRepository;
+import com.repairsystem.api.repository.MensajeRepository;
 import com.repairsystem.api.repository.DispositivoRepository;
 import com.repairsystem.api.repository.MaterialOrdenRepository;
 import com.repairsystem.api.repository.EnlaceTiendaRepository;
@@ -93,6 +97,8 @@ public class DataSeeder implements ApplicationRunner {
     private final NoticiaRepository noticias;
     private final EnlaceTiendaRepository enlacesTienda;
     private final NotificacionRepository notificaciones;
+    private final ConversacionRepository conversaciones;
+    private final MensajeRepository mensajes;
     private final AgendaService agenda;
     private final PasswordEncoder encoder;
     private final String adminEmail;
@@ -117,6 +123,8 @@ public class DataSeeder implements ApplicationRunner {
             NoticiaRepository noticias,
             EnlaceTiendaRepository enlacesTienda,
             NotificacionRepository notificaciones,
+            ConversacionRepository conversaciones,
+            MensajeRepository mensajes,
             AgendaService agenda,
             PasswordEncoder encoder,
             @Value("${app.seed.admin-email:}") String adminEmail,
@@ -139,6 +147,8 @@ public class DataSeeder implements ApplicationRunner {
         this.noticias = noticias;
         this.enlacesTienda = enlacesTienda;
         this.notificaciones = notificaciones;
+        this.conversaciones = conversaciones;
+        this.mensajes = mensajes;
         this.agenda = agenda;
         this.encoder = encoder;
         this.adminEmail = adminEmail;
@@ -242,6 +252,32 @@ public class DataSeeder implements ApplicationRunner {
                     "Revisa el inventario: hay materiales en alerta.", "/taller/materiales", false);
             log.info("Notificaciones de ejemplo creadas");
         }
+        if (conversaciones.count() == 0) {
+            Conversacion c = new Conversacion();
+            c.setCliente(cliente);
+            c.setTecnico(tecnico);
+            c = conversaciones.save(c);
+            Instant ahora = Instant.now();
+            mensaje(c, Rol.TECNICO, "Hola, ya recibimos tu equipo y empezamos el diagnóstico.",
+                    ahora.minus(150, ChronoUnit.MINUTES), true);
+            mensaje(c, Rol.CLIENTE, "¡Gracias! ¿Más o menos cuánto se demora?",
+                    ahora.minus(120, ChronoUnit.MINUTES), true);
+            Mensaje ultimo = mensaje(c, Rol.TECNICO, "Si el repuesto llega hoy, mañana queda listo. Te aviso por aquí.",
+                    ahora.minus(60, ChronoUnit.MINUTES), false);
+            c.setUltimoMensajeFecha(ultimo.getFecha());
+            conversaciones.save(c);
+            log.info("Conversación de ejemplo creada");
+        }
+    }
+
+    private Mensaje mensaje(Conversacion conversacion, Rol remitente, String texto, Instant fecha, boolean leido) {
+        Mensaje m = new Mensaje();
+        m.setConversacion(conversacion);
+        m.setRemitenteRol(remitente);
+        m.setTexto(texto);
+        m.setFecha(fecha);
+        m.setLeido(leido);
+        return mensajes.save(m);
     }
 
     private void noticia(Tecnico tecnico, String titulo, String texto, Instant vigenteHasta) {

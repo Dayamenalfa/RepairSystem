@@ -129,10 +129,13 @@ Transiciones de estado permitidas: `RECIBIDO → EN_DIAGNOSTICO → ESPERANDO_AP
 
 | Método | Ruta | Rol | Descripción |
 |--------|------|-----|-------------|
-| GET | `/api/chat/conversaciones` | Técnico | Una conversación por cliente, con último mensaje y no leídos. El cliente recibe solo la suya |
-| GET | `/api/chat/conversaciones/{id}/mensajes` | Cliente, Técnico | Paginado, más recientes primero |
-| POST | `/api/chat/conversaciones/{id}/mensajes` | Cliente, Técnico | `{ texto }` |
-| PATCH | `/api/chat/conversaciones/{id}/leido` | Cliente, Técnico | Marca como leídos |
+| GET | `/api/chat/conversaciones` | Cliente, Técnico | Arreglo. Cliente: solo la suya (se crea sola la primera vez). Técnico: todas |
+| POST | `/api/chat/conversaciones` | Técnico | `{ clienteId }`. Abre (o encuentra) la conversación con ese cliente. Responde `200` |
+| GET | `/api/chat/conversaciones/{id}/mensajes` | Cliente, Técnico | `Page<Mensaje>`, más recientes primero |
+| POST | `/api/chat/conversaciones/{id}/mensajes` | Cliente, Técnico | `{ texto }` → `201` `Mensaje` |
+| PATCH | `/api/chat/conversaciones/{id}/leido` | Cliente, Técnico | `204`. Marca como leídos los mensajes de la otra persona |
+
+Detalle en la sección "Chat y estadísticas".
 
 ## Noticias y tienda (RF-013, RF-014)
 
@@ -154,10 +157,10 @@ Transiciones de estado permitidas: `RECIBIDO → EN_DIAGNOSTICO → ESPERANDO_AP
 | GET | `/api/materiales/alertas` | Técnico | Materiales con `stock ≤ stockMinimo` |
 | GET | `/api/proveedores` | Técnico | Lista (y alta con POST) |
 | GET | `/api/estadisticas/resumen` | Técnico | Totales y alertas para el inicio |
-| GET | `/api/estadisticas/carga-trabajo` | Técnico | Parámetro `periodo=SEMANA \| MES` |
-| GET | `/api/estadisticas/proyectos` | Técnico | Conteo por grupo de estado |
+| GET | `/api/estadisticas/carga-trabajo` | Técnico | Parámetro `periodo=SEMANA \| MES` (por defecto `SEMANA`) |
+| GET | `/api/estadisticas/proyectos` | Técnico | Conteo por grupo y por estado |
 | GET | `/api/estadisticas/satisfaccion` | Técnico | Promedio y distribución 1–5 |
-| GET | `/api/estadisticas/finanzas` | Técnico | Ingresos y gastos por periodo |
+| GET | `/api/estadisticas/finanzas` | Técnico | Ingresos y gastos por día. Parámetro `periodo` (por defecto `MES`) |
 
 ## Notificaciones (RF-019)
 
@@ -359,4 +362,47 @@ Flujo típico de un costo extra: el técnico diagnostica, ajusta `costoManoObra`
 | `RESENA_NUEVA` | Técnico | Un cliente deja una reseña |
 | `STOCK_BAJO` | Técnico | Un material baja hasta su stock mínimo o menos (una sola vez al cruzar el mínimo) |
 | `NOTICIA` | Todos los clientes | El técnico publica una noticia |
+| `MENSAJE_NUEVO` | La otra persona del chat | Alguien escribe y la otra persona no tenía mensajes suyos sin leer (una ráfaga avisa una sola vez) |
 
+---
+
+## Chat y estadísticas (RF-012, RF-017)
+
+### Chat
+
+`Conversacion` = `{ id, clienteId, clienteNombre, ultimoMensaje, noLeidos, fecha }`. `ultimoMensaje` trae como máximo 100 caracteres (termina en `…` si se recortó) y es `null` si aún no hay mensajes; `fecha` es la del último mensaje (`null` si no hay). `noLeidos` es lo que **le falta leer a quien consulta**: al cliente, los mensajes del taller; al técnico, los de sus clientes.
+
+`Mensaje` = `{ id, conversacionId, remitenteRol: 'CLIENTE' | 'TECNICO', texto, fecha, leido }`.
+
+| Petición | Cuerpo / respuesta |
+|----------|--------------------|
+| `GET /api/chat/conversaciones` | Arreglo (no página) de `Conversacion`. **Cliente:** una sola, la suya; si no existe se crea con el técnico del taller (`404` si el taller aún no tiene técnico aprobado). **Técnico:** todas, la del mensaje más reciente primero y las que no tienen mensajes al final |
+| `POST /api/chat/conversaciones` (técnico) | `{ clienteId }` → `200` `Conversacion`. Si ya existía, devuelve la misma. `404` si el cliente no existe |
+| `GET /api/chat/conversaciones/{id}/mensajes?page&size` | `Page<Mensaje>`, **del más reciente al más antiguo** (el frontend los invierte para mostrarlos). `size` por defecto 20, máximo 100 |
+| `POST /api/chat/conversaciones/{id}/mensajes` | `{ texto }` (obligatorio, máx. 2000 caracteres; se recortan los espacios) → `201` `Mensaje` |
+| `PATCH /api/chat/conversaciones/{id}/leido` | `204`. Marca como leídos los mensajes que escribió la otra persona |
+
+- Hay **una conversación por cliente** (D-11) y no usa WebSocket: el frontend consulta cada pocos segundos (por ejemplo 5–10 s) los mensajes de la conversación abierta y la lista de conversaciones.
+- Un cliente que pide una conversación que no es suya recibe `404`; el técnico puede abrir cualquiera.
+- Cada mensaje avisa a la otra persona con una notificación `MENSAJE_NUEVO` (enlace `/taller/chat` o `/cliente/chat`), pero solo si esa persona no tenía ya mensajes tuyos sin leer: escribir cinco mensajes seguidos genera un solo aviso.
+- Contador de mensajes del cliente para el menú: suma de `noLeidos` de `GET /api/chat/conversaciones`.
+
+### Estadísticas (solo técnico)
+
+Los días se cuentan en la zona horaria del taller (`America/Bogota`). `SEMANA` es de lunes a domingo de la semana actual; `MES`, del día 1 al último día del mes actual. Las listas por día traen **todos** los días del periodo, con ceros donde no pasó nada. El dinero y las horas son números decimales.
+
+| Petición | Respuesta |
+|----------|-----------|
+| `GET /api/estadisticas/resumen` | `{ ordenesEnProceso, ordenesNoIniciadas, entregasHoy, alertasStock, satisfaccionPromedio, totalResenas, domiciliosPendientes, cotizacionesPorRevisar, mensajesSinLeer }`. `satisfaccionPromedio` es `null` sin reseñas |
+| `GET /api/estadisticas/carga-trabajo?periodo` | `{ periodo, desde, hasta, dias: [{ fecha, ingresadas, entregadas, horasProgramadas }], totalIngresadas, totalEntregadas, totalHorasProgramadas }` |
+| `GET /api/estadisticas/proyectos` | `{ noIniciadas, enProceso, terminadas, canceladas, total, porEstado: { RECIBIDO: n, ... } }`. `porEstado` trae los 7 estados |
+| `GET /api/estadisticas/satisfaccion` | `{ promedio, total, distribucion: [{ calificacion: 1, cantidad }, ... hasta 5] }`. `promedio` con un decimal o `null`; la distribución siempre trae las 5 calificaciones |
+| `GET /api/estadisticas/finanzas?periodo` | `{ periodo, desde, hasta, dias: [{ fecha, ingresos, gastos }], totalIngresos, totalGastos, balance }` |
+
+Qué significa cada cifra:
+- **En proceso / no iniciadas:** órdenes por el grupo de su estado (`NO_INICIADA` = `RECIBIDO`; `EN_PROCESO` = `EN_DIAGNOSTICO`, `ESPERANDO_APROBACION`, `EN_REPARACION`). Las terminadas y canceladas no cuentan en el resumen.
+- **Entregas de hoy:** órdenes activas cuya `fechaEntregaEstimada` cae hoy.
+- **Ingresadas / entregadas:** órdenes cuya `fechaIngreso` o `fechaEntrega` cae ese día.
+- **Horas programadas:** suma de las horas estimadas de las órdenes activas (`RECIBIDO` a `EN_REPARACION`) cuya fecha de entrega estimada cae ese día.
+- **Ingresos:** abonos registrados (`Pago`). **Gastos:** compras de materiales. **Balance:** ingresos − gastos (puede ser negativo).
+- **Alertas de stock:** materiales activos con `stock ≤ stockMinimo`. **Domicilios pendientes:** solicitudes en `PENDIENTE`. **Cotizaciones por revisar:** las que están en `PENDIENTE_REVISION`.

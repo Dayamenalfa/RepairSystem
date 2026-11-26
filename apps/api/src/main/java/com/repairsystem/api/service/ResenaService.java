@@ -62,11 +62,15 @@ public class ResenaService {
 
     @Transactional(readOnly = true)
     public ResenasResponse listar() {
-        Double promedio = resenas.promedio();
         return new ResenasResponse(
-                promedio == null ? null : BigDecimal.valueOf(promedio).setScale(1, RoundingMode.HALF_UP),
+                promedioRedondeado(resenas.promedio()),
                 resenas.count(),
                 resenas.findTop100ByOrderByFechaDescIdDesc().stream().map(ResenaTecnicoResponse::de).toList());
+    }
+
+    /** Promedio con un decimal. Es null si todavía no hay reseñas. */
+    static BigDecimal promedioRedondeado(Double promedio) {
+        return promedio == null ? null : BigDecimal.valueOf(promedio).setScale(1, RoundingMode.HALF_UP);
     }
 
     /** La reseña de una orden, para mostrarla en su detalle. Es null si todavía no hay. */

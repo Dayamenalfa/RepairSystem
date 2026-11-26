@@ -35,4 +35,9 @@ Decisiones tomadas por el equipo. Si una decisión cambia, se agrega una fila nu
 | D-29 | **Noticias y enlaces de la tienda se borran desactivándolos**; el cliente solo ve noticias vigentes | Se puede recuperar un dato borrado por error y la base conserva el historial |
 | D-30 | **Los enlaces que escribe el técnico (noticias, imágenes, tienda) deben empezar por `http://` o `https://`** | Evita direcciones como `javascript:` que podrían ejecutar código al abrirse |
 | D-31 | **Noticias, marcas y enlaces de la tienda se devuelven como arreglo, no como página**; las notificaciones sí van paginadas | Son listas cortas que el frontend filtra y agrupa; las notificaciones pueden crecer sin límite |
-
+| D-32 | **El chat usa consultas periódicas (polling), sin WebSocket**, con una conversación por cliente que se crea sola | Cumple D-11 con menos piezas; para un taller pequeño unos segundos de retraso no importan |
+| D-33 | **Un mensaje solo avisa a la otra persona si no tenía ya mensajes tuyos sin leer** (`MENSAJE_NUEVO`) | Cinco mensajes seguidos no llenan la campana de notificaciones |
+| D-34 | **Un cliente solo ve su conversación (`404` en las ajenas); el técnico ve y abre todas** | Mantiene privadas las charlas entre clientes sin ocultar nada al taller |
+| D-35 | **Las estadísticas cuentan los días en la hora del taller (`America/Bogota`)**; semana de lunes a domingo | Un abono a las 9 p. m. cuenta ese día y no el siguiente (UTC) |
+| D-36 | **Ingresos = abonos recibidos; gastos = compras de materiales; balance = ingresos − gastos** | Es lo que el taller ya registra. No hay factura ni costos fijos todavía |
+| D-37 | **Las horas programadas de un día son las horas estimadas de las órdenes activas cuya entrega estimada cae ese día** | Es una vista de carga sencilla; la agenda detallada sigue en el calendario (D-24) |

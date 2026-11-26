@@ -19,5 +19,7 @@ public interface SolicitudDomicilioRepository extends JpaRepository<SolicitudDom
     Page<SolicitudDomicilio> findByClienteIdAndEstadoOrderByFechaCreacionDescIdDesc(
             Long clienteId, EstadoDomicilio estado, Pageable pageable);
 
+    long countByEstado(EstadoDomicilio estado);
+
     boolean existsByOrdenIdAndTipoAndEstadoIn(Long ordenId, TipoDomicilio tipo, Collection<EstadoDomicilio> estados);
 }

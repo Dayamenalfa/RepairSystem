@@ -12,6 +12,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface CotizacionRepository extends JpaRepository<Cotizacion, Long> {
 
+    long countByEstado(EstadoCotizacion estado);
+
     Page<Cotizacion> findAllByOrderByFechaCreacionDescIdDesc(Pageable pageable);
 
     Page<Cotizacion> findByEstadoOrderByFechaCreacionDescIdDesc(EstadoCotizacion estado, Pageable pageable);

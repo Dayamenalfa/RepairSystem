@@ -12,6 +12,8 @@ public interface ResenaRepository extends JpaRepository<Resena, Long> {
 
     boolean existsByOrdenId(Long ordenId);
 
+    long countByCalificacion(short calificacion);
+
     List<Resena> findTop100ByOrderByFechaDescIdDesc();
 
     /** Promedio de calificaciones. Es null si todavía no hay reseñas. */

@@ -11,5 +11,6 @@ public enum TipoNotificacion {
     DOMICILIO_ESTADO,
     RESENA_NUEVA,
     STOCK_BAJO,
-    NOTICIA
+    NOTICIA,
+    MENSAJE_NUEVO
 }
