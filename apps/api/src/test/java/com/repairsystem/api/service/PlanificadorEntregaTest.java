@@ -82,4 +82,18 @@ class PlanificadorEntregaTest {
                 PlanificadorEntrega.ZONA);
         assertEquals(en(24, 9, 0), fin);
     }
+
+    @Test
+    void contarEnMinutosDaLoMismoQueContarEnHoras() {
+        Instant porMinutos = PlanificadorEntrega.calcularMinutos(
+                en(23, 7, 0), 8 * 60L, SEIS_HORAS, LUN_A_VIE, INICIO, FIN, PlanificadorEntrega.ZONA);
+        assertEquals(calcular(en(23, 7, 0), "8"), porMinutos);
+    }
+
+    @Test
+    void minutosDeRedondeaHaciaArriba() {
+        assertEquals(90, PlanificadorEntrega.minutosDe(new BigDecimal("1.5")));
+        assertEquals(6, PlanificadorEntrega.minutosDe(new BigDecimal("0.1")));
+        assertEquals(0, PlanificadorEntrega.minutosDe(BigDecimal.ZERO));
+    }
 }

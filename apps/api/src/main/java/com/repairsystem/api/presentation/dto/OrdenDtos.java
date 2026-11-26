@@ -4,6 +4,7 @@ import com.repairsystem.api.domain.EstadoOrden;
 import com.repairsystem.api.domain.GrupoEstado;
 import com.repairsystem.api.domain.Prioridad;
 import com.repairsystem.api.presentation.dto.DispositivoDtos.DispositivoResponse;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -37,6 +38,22 @@ public final class OrdenDtos {
     }
 
     public record CambiarPrioridadRequest(@NotNull(message = "La prioridad es obligatoria") Prioridad prioridad) {
+    }
+
+    /** Lo que el técnico pide al cliente cuando la orden está en ESPERANDO_APROBACION y el cliente decide. */
+    public enum AccionAprobacion { APROBAR, RECHAZAR }
+
+    public record RespuestaOrdenRequest(
+            @NotNull(message = "Indica si apruebas o rechazas") AccionAprobacion accion,
+            @Size(max = 300, message = "El motivo admite máximo 300 caracteres") String motivo) {
+    }
+
+    /** Horas de trabajo y mano de obra de una orden. Al menos uno de los dos campos es obligatorio. */
+    public record AjustarCostosRequest(
+            @DecimalMin(value = "0.0", message = "Las horas estimadas no pueden ser negativas")
+            @DecimalMax(value = "500.0", message = "Las horas estimadas admiten máximo 500") BigDecimal horasEstimadas,
+            @DecimalMin(value = "0.0", message = "La mano de obra no puede ser negativa")
+            @DecimalMax(value = "999999999.0", message = "La mano de obra es demasiado alta") BigDecimal costoManoObra) {
     }
 
     public record PasoLineaTiempo(EstadoOrden estado, Instant fecha, String nota) {
@@ -111,11 +128,17 @@ public final class OrdenDtos {
         public static OrdenDetalleResponse de(
                 OrdenResponse o, List<PasoLineaTiempo> linea, List<MaterialUsadoResponse> materiales,
                 List<PagoResponse> pagos) {
+            return de(o, linea, materiales, pagos, null);
+        }
+
+        public static OrdenDetalleResponse de(
+                OrdenResponse o, List<PasoLineaTiempo> linea, List<MaterialUsadoResponse> materiales,
+                List<PagoResponse> pagos, ResenaResponse resena) {
             return new OrdenDetalleResponse(
                     o.id(), o.codigoSeguimiento(), o.dispositivo(), o.clienteNombre(), o.estado(), o.grupo(),
                     o.prioridad(), o.fallaReportada(), o.diagnostico(), o.horasEstimadas(), o.fechaIngreso(),
                     o.fechaEntregaEstimada(), o.fechaEntrega(), o.costoManoObra(), o.costoMateriales(), o.total(),
-                    o.saldoPendiente(), o.garantiaDias(), o.progreso(), linea, materiales, pagos, List.of(), null);
+                    o.saldoPendiente(), o.garantiaDias(), o.progreso(), linea, materiales, pagos, List.of(), resena);
         }
     }
 

@@ -39,10 +39,17 @@ public final class PlanificadorEntrega {
     public static Instant calcular(
             Instant desde, BigDecimal horas, BigDecimal horasPorDia, Set<DayOfWeek> dias,
             LocalTime inicio, LocalTime fin, ZoneId zona) {
+        return calcularMinutos(desde, minutos(horas), horasPorDia, dias, inicio, fin, zona);
+    }
+
+    /** Igual que {@link #calcular} pero con el trabajo expresado en minutos (la agenda cuenta en minutos). */
+    public static Instant calcularMinutos(
+            Instant desde, long minutosDeTrabajo, BigDecimal horasPorDia, Set<DayOfWeek> dias,
+            LocalTime inicio, LocalTime fin, ZoneId zona) {
         if (dias.isEmpty()) {
             throw new IllegalArgumentException("Debe haber al menos un día laboral");
         }
-        long restante = minutos(horas);
+        long restante = minutosDeTrabajo;
         long jornada = Duration.between(inicio, fin).toMinutes();
         long capacidadDia = Math.min(minutos(horasPorDia), jornada);
         if (capacidadDia <= 0) {
@@ -77,6 +84,11 @@ public final class PlanificadorEntrega {
             restante -= disponible;
         }
         throw new IllegalStateException("No se pudo calcular la fecha de entrega");
+    }
+
+    /** Minutos de trabajo que representan las horas indicadas (se redondea hacia arriba). */
+    public static long minutosDe(BigDecimal horas) {
+        return minutos(horas);
     }
 
     private static long minutos(BigDecimal horas) {

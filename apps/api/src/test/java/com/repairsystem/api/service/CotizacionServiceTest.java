@@ -66,9 +66,10 @@ class CotizacionServiceTest {
     private final ConfiguracionTallerRepository configuraciones = mock(ConfiguracionTallerRepository.class);
     private final TecnicoRepository tecnicos = mock(TecnicoRepository.class);
     private final ConfiguracionService configuracion = new ConfiguracionService(configuraciones, tecnicos);
+    private final AgendaService agenda = new AgendaService(ordenes, configuracion);
     private final CotizacionService servicio = new CotizacionService(
             cotizaciones, clientes, dispositivos, servicios, materiales, ordenes, historial, usuarios,
-            new CodigoSeguimientoGenerator(), configuracion);
+            new CodigoSeguimientoGenerator(), configuracion, agenda);
 
     private final AuthenticatedUser clienteUsuario = new AuthenticatedUser(10L, "c@demo.com", Rol.CLIENTE);
     private final Cliente cliente = cliente(5L, 10L);

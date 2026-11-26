@@ -83,6 +83,8 @@ Acuerdo entre frontend y backend. **El frontend construye contra este contrato u
 | POST | `/api/ordenes` | Técnico | Registra la recepción de un dispositivo |
 | PATCH | `/api/ordenes/{id}/estado` | Técnico | `{ estado, diagnostico? }`. `409` si la transición no es válida |
 | PATCH | `/api/ordenes/{id}/prioridad` | Técnico | `{ prioridad }` |
+| PATCH | `/api/ordenes/{id}/costos` | Técnico | `{ horasEstimadas?, costoManoObra? }`. Fija las horas de trabajo y la mano de obra. Responde el detalle |
+| PATCH | `/api/ordenes/{id}/respuesta` | Cliente | `{ accion: 'APROBAR' \| 'RECHAZAR', motivo? }`. Solo cuando la orden está `ESPERANDO_APROBACION`. Responde el detalle |
 | POST | `/api/ordenes/{id}/fotos` | Técnico | `multipart`: `archivo`, `momento`, `descripcion?` |
 | GET | `/api/ordenes/{id}/materiales` | Técnico | Materiales usados |
 | POST | `/api/ordenes/{id}/materiales` | Técnico | `{ materialId, cantidad }`. Descuenta stock |
@@ -177,7 +179,7 @@ Transiciones de estado permitidas: `RECIBIDO → EN_DIAGNOSTICO → ESPERANDO_AP
 
 - Transiciones permitidas: `RECIBIDO → EN_DIAGNOSTICO`; `EN_DIAGNOSTICO → ESPERANDO_APROBACION | EN_REPARACION`; `ESPERANDO_APROBACION → EN_REPARACION`; `EN_REPARACION → REPARADO`; `REPARADO → ENTREGADO`. Desde cualquier estado anterior a `ENTREGADO` se puede pasar a `CANCELADO`.
 - `GET /api/ordenes`: los filtros `desde` y `hasta` son fechas `AAAA-MM-DD` sobre la fecha de ingreso. Un cliente solo ve sus órdenes.
-- `fotos` del detalle llega como arreglo vacío y `resena` como `null` mientras no existan esos módulos.
+- `fotos` del detalle llega como arreglo vacío mientras no exista ese módulo. `resena` trae la reseña de la orden o `null` si no tiene.
 - `GET /api/seguimiento/{codigo}` responde `{ codigoSeguimiento, tipo, marca, modelo, estado, grupo, progreso, fechaIngreso, fechaEntregaEstimada, lineaTiempo }`, sin datos personales. El código no distingue mayúsculas de minúsculas.
 
 ## Materiales, proveedores y pagos (RF-016, RF-018)
@@ -245,4 +247,55 @@ El detalle de la orden (`GET /api/ordenes/{id}`) ya trae `materiales` y `pagos` 
 - **Fecha de entrega estimada:** el taller trabaja `horasPorDia` horas en cada día laboral, desde `horaInicio` y sin pasar de `horaFin`. Se suman las horas estimadas de las órdenes que aún no terminan (estados `RECIBIDO` a `EN_REPARACION`) más las de este trabajo. Zona horaria `America/Bogota`.
 - **Aprobar:** solo si está `COTIZADA` y vigente (`409` en otro caso). Crea la orden en estado `RECIBIDO` con la garantía por defecto del taller, el código de seguimiento y la fecha estimada de la cotización. Si la cotización no tenía dispositivo, se registra uno nuevo para el cliente. La orden hereda el precio aprobado: `costoManoObra = total − costoMateriales cotizados`; así, al registrar los materiales usados, el `total` de la orden vuelve al precio aprobado.
 - **Rechazar:** permitido en `COTIZADA` y `PENDIENTE_REVISION`; `409` en cualquier otro estado.
-- La aprobación de una **cotización** es distinta del estado `ESPERANDO_APROBACION` de una **orden**: este último lo pone el técnico y hoy no tiene endpoint de respuesta del cliente.
+- La aprobación de una **cotización** es distinta del estado `ESPERANDO_APROBACION` de una **orden**: este último lo pone el técnico y el cliente responde con `PATCH /api/ordenes/{id}/respuesta` (ver más abajo).
+- La **fecha de entrega estimada** de una cotización es prudente: suma las horas de **todas** las órdenes activas. Al aprobarla, la agenda (ver más abajo) reubica la orden según su prioridad y puede adelantar la fecha.
+
+## Calendario, domicilios, reseñas y aprobación de órdenes (RF-010, RF-011, RF-015)
+
+### Calendario y fecha de entrega (RF-011)
+
+| Petición | Respuesta |
+|----------|-----------|
+| `GET /api/calendario?desde=AAAA-MM-DD&hasta=AAAA-MM-DD` (técnico) | Arreglo de `{ ordenId, codigoSeguimiento, titulo, clienteNombre, inicio, fin, prioridad, estado }`, en el orden en que se atenderán. Sin parámetros: los próximos 30 días. `400` si `hasta` es anterior a `desde`. `titulo` es `marca + modelo` |
+| `GET /api/calendario/disponibilidad?horas=2.5` (técnico, cliente) | `{ horas, fechaEntregaEstimada }`: cuándo quedaría lista una reparación nueva de esas horas si se pidiera ahora (cola completa más sus horas). `400` si `horas` no está entre 0 y 500 |
+
+**Reglas de la agenda**
+
+- Las órdenes **activas** (`RECIBIDO`, `EN_DIAGNOSTICO`, `ESPERANDO_APROBACION`, `EN_REPARACION`) con horas estimadas mayores que 0 se atienden **una detrás de otra**: primero la de mayor prioridad (`URGENTE`, `ALTA`, `NORMAL`, `BAJA`) y, a igual prioridad, la que ingresó antes.
+- Cada orden ocupa sus `horasEstimadas` dentro del horario del taller (`horasPorDia`, `horaInicio`, `horaFin`, `diasLaborales`, zona `America/Bogota`). `inicio` es el momento en que empieza a trabajarse y `fin` coincide con `fechaEntregaEstimada` de la orden. Un trabajo largo atraviesa varios días.
+- La agenda se **recalcula** (y se guardan `fechaEntregaEstimada` en la orden) cada vez que cambia algo que mueve la cola: crear una orden (también al aprobar una cotización), cambiar su estado o su prioridad, ajustar sus costos u horas, o que el cliente responda una aprobación. Las órdenes sin horas estimadas no ocupan agenda y quedan con `fechaEntregaEstimada = null`.
+- `GET /api/ordenes` y `GET /api/ordenes/{id}` ya devuelven la `fechaEntregaEstimada` actualizada.
+
+### Domicilios (RF-010)
+
+| Petición | Cuerpo / respuesta |
+|----------|--------------------|
+| `POST /api/domicilios` (cliente) | `{ tipo: 'RECOGIDA' \| 'ENTREGA', ordenId?, direccion, barrio?, referencias?, ventanaHoraria?, fechaPreferida? }` → `201` `Domicilio` con estado `PENDIENTE` y `whatsappUrl` |
+| `GET /api/domicilios` | Cliente: las suyas. Técnico: todas. Filtro `estado`. `Page<Domicilio>`, más recientes primero |
+| `PATCH /api/domicilios/{id}/estado` | `{ estado, motivo? }` → `Domicilio`. Reglas abajo |
+
+`Domicilio`: `{ id, ordenId, codigoSeguimiento, tipo, estado, direccion, barrio, referencias, ventanaHoraria, fechaPreferida, whatsappUrl, motivoCancelacion, clienteNombre, clienteTelefono, fechaCreacion }`.
+
+**Reglas**
+
+- `whatsappUrl` es un enlace `https://wa.me/<número>?text=<mensaje>` que abre WhatsApp con el mensaje ya escrito (cliente, teléfono, tipo, equipo y código de la orden, dirección, referencias, fecha y horario, número de solicitud). El número es el de la mensajería configurada y, si no hay, el WhatsApp del taller; `409` si no hay ninguno.
+- **Entrega:** exige `ordenId` (`400`) y que la orden esté `REPARADO` (`409`). **Recogida:** si trae `ordenId`, la orden debe estar `RECIBIDO` (el taller aún no tiene el equipo); sin `ordenId` se permite. La orden debe ser del cliente (`404` si no). `409` si ya hay una solicitud activa (`PENDIENTE` o `CONFIRMADA`) del mismo tipo para esa orden. `400` si `fechaPreferida` es anterior a hoy.
+- **Cliente:** solo puede pasar sus solicitudes a `CANCELADA`, con `motivo` obligatorio (`400`), y solo mientras estén `PENDIENTE` o `CONFIRMADA` (`409`). Cualquier otro estado: `403`.
+- **Técnico:** `PENDIENTE → CONFIRMADA`; luego `CONFIRMADA → RECOGIDA` si es una recogida o `CONFIRMADA → ENTREGADA` si es una entrega. Cualquier otro cambio, incluido cancelar: `409`.
+- Marcar un domicilio como `ENTREGADA` no cambia la orden: el técnico la pasa a `ENTREGADO` por su cuenta.
+
+### Reseñas (RF-015)
+
+| Petición | Cuerpo / respuesta |
+|----------|--------------------|
+| `POST /api/ordenes/{id}/resena` (cliente) | `{ calificacion: 1-5, comentario? }` → `201` `Resena` (`{ id, ordenId, calificacion, comentario, fecha }`). `404` si la orden es ajena; `409` si no está `ENTREGADO` o ya tiene reseña |
+| `GET /api/resenas` (técnico) | `{ promedio, total, resenas: [{ id, ordenId, calificacion, comentario, fecha, codigoSeguimiento, dispositivo, clienteNombre }] }`. `promedio` es `null` sin reseñas, o un número con un decimal. Trae las 100 más recientes |
+
+### Aprobación y costos de una orden
+
+| Petición | Cuerpo / respuesta |
+|----------|--------------------|
+| `PATCH /api/ordenes/{id}/respuesta` (cliente) | `{ accion: 'APROBAR' \| 'RECHAZAR', motivo? }` → detalle de la orden. `404` si es ajena; `409` si no está `ESPERANDO_APROBACION`. **Aprobar** la pasa a `EN_REPARACION`; **rechazar** la pasa a `CANCELADO`. Ambas dejan una nota en la línea de tiempo (con el motivo, si lo hay) |
+| `PATCH /api/ordenes/{id}/costos` (técnico) | `{ horasEstimadas?, costoManoObra? }` → detalle de la orden. Debe venir al menos uno (`400`); ninguno puede ser negativo; `409` si la orden está `ENTREGADO` o `CANCELADO`. Cambiar las horas reacomoda la agenda |
+
+Flujo típico de un costo extra: el técnico diagnostica, ajusta `costoManoObra` y horas con `PATCH .../costos`, pasa la orden a `ESPERANDO_APROBACION` (con una `nota` que explique el cambio) y el cliente responde con `PATCH .../respuesta`.

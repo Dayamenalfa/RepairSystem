@@ -177,15 +177,25 @@ export interface MaterialUsado { materialId: number; nombre: string; cantidad: n
 export interface CompraMaterial { id: number; materialId: number; cantidad: number; costoTotal: number; fecha: string }
 
 export interface SolicitudDomicilio {
-  id: number; ordenId?: number; tipo: 'RECOGIDA' | 'ENTREGA'; estado: EstadoDomicilio
+  id: number; ordenId?: number; codigoSeguimiento?: string; tipo: 'RECOGIDA' | 'ENTREGA'; estado: EstadoDomicilio
   direccion: string; barrio?: string; referencias?: string
   ventanaHoraria?: string; fechaPreferida?: string; whatsappUrl: string
+  motivoCancelacion?: string; clienteNombre: string; clienteTelefono: string; fechaCreacion: string
 }
+export interface CrearDomicilioRequest {
+  tipo: 'RECOGIDA' | 'ENTREGA'; ordenId?: number; direccion: string; barrio?: string
+  referencias?: string; ventanaHoraria?: string; fechaPreferida?: string   // AAAA-MM-DD, no puede ser pasada
+}
+export interface CambiarEstadoDomicilioRequest { estado: EstadoDomicilio; motivo?: string }
 
 export interface EventoCalendario {
-  ordenId: number; titulo: string; clienteNombre: string
+  ordenId: number; codigoSeguimiento: string; titulo: string; clienteNombre: string
   inicio: string; fin: string; prioridad: Prioridad; estado: EstadoOrden
 }
+export interface Disponibilidad { horas: number; fechaEntregaEstimada: string }
+
+export interface RespuestaOrdenRequest { accion: 'APROBAR' | 'RECHAZAR'; motivo?: string }
+export interface AjustarCostosRequest { horasEstimadas?: number; costoManoObra?: number }   // al menos uno
 
 export interface Conversacion { id: number; clienteId: number; clienteNombre: string; ultimoMensaje?: string; noLeidos: number; fecha?: string }
 export interface Mensaje { id: number; conversacionId: number; remitenteRol: 'CLIENTE' | 'TECNICO'; texto: string; fecha: string; leido: boolean }
@@ -193,6 +203,9 @@ export interface Mensaje { id: number; conversacionId: number; remitenteRol: 'CL
 export interface Noticia { id: number; titulo: string; texto: string; enlace?: string; imagenUrl?: string; vigenteHasta?: string }
 export interface EnlaceTienda { id: number; marca: string; modelo?: string; categoria: CategoriaTienda; nombre: string; url: string; tienda: string }
 export interface Resena { id: number; ordenId: number; calificacion: number; comentario?: string; fecha: string }
+export interface CrearResenaRequest { calificacion: number; comentario?: string }   // 1 a 5; comentario máx. 500
+export interface ResenaTecnico extends Resena { codigoSeguimiento: string; dispositivo: string; clienteNombre: string }
+export interface ResenasResponse { promedio: number | null; total: number; resenas: ResenaTecnico[] }   // promedio con 1 decimal
 
 export interface Notificacion { id: number; tipo: string; titulo: string; mensaje: string; enlaceInterno?: string; leida: boolean; fecha: string }
 
@@ -228,6 +241,13 @@ export interface TecnicoPendiente { id: number; nombres: string; apellidos: stri
 
 **Cotizaciones, resumen para los mocks** (detalle en `contrato-api.md`): `POST /api/cotizaciones` responde `COTIZADA` (con desglose, `fechaEntregaEstimada` y `vigenteHasta` a 7 días) si existe un servicio activo del catálogo con el mismo tipo, marca y problema, y si no `PENDIENTE_REVISION` con todo en 0 y sin fechas. `PATCH /api/cotizaciones/{id}/respuesta` con `APROBAR` solo vale si está `COTIZADA` y vigente (`409` si no), la pasa a `APROBADA` y responde con `ordenId` y `codigoSeguimiento`; `RECHAZAR` la pasa a `RECHAZADA`. `DELETE /api/servicios/{id}` desactiva (`204`).
 
+**Agenda, domicilios, reseñas y aprobación (resumen para los mocks; detalle en `contrato-api.md`):**
+- `GET /api/calendario?desde&hasta` (técnico) devuelve `EventoCalendario[]` (arreglo, no página). Cada orden activa con horas estimadas ocupa un tramo `inicio`→`fin`; los tramos van uno detrás de otro, primero los de mayor prioridad. `fin` es la `fechaEntregaEstimada` de la orden. `GET /api/calendario/disponibilidad?horas=` devuelve `Disponibilidad`.
+- `POST /api/domicilios` (cliente) crea con estado `PENDIENTE` y `whatsappUrl` (`https://wa.me/<número>?text=...`). Entrega: exige `ordenId` con la orden en `REPARADO`. Recogida con `ordenId`: la orden debe estar `RECIBIDO`. `409` si ya hay una solicitud activa del mismo tipo para esa orden. `GET /api/domicilios` devuelve una **página** (`Page`); el cliente ve las suyas y el técnico todas, con filtro `estado`.
+- `PATCH /api/domicilios/{id}/estado`: el cliente solo puede cancelar (`CANCELADA` con `motivo`, desde `PENDIENTE` o `CONFIRMADA`); el técnico avanza `PENDIENTE → CONFIRMADA → RECOGIDA` (recogidas) o `→ ENTREGADA` (entregas). Marcar `ENTREGADA` no cambia la orden.
+- `POST /api/ordenes/{id}/resena` (cliente) responde `201` con la `Resena`; `409` si la orden no está `ENTREGADO` o ya tiene reseña. `GET /api/resenas` (técnico) devuelve `ResenasResponse`. El detalle de la orden trae `resena` cuando existe.
+- `PATCH /api/ordenes/{id}/respuesta` (cliente, opcional en la pantalla): solo con la orden en `ESPERANDO_APROBACION`; `APROBAR` → `EN_REPARACION`, `RECHAZAR` → `CANCELADO`. `PATCH /api/ordenes/{id}/costos` (técnico): ajusta `horasEstimadas` y/o `costoManoObra`; responde el detalle.
+
 ## 6. Mocks (datos de prueba)
 
 `src/lib/http.ts` crea la instancia de Axios y, **si `import.meta.env.VITE_USE_MOCKS !== 'false'`**, le asigna el adaptador `mockAdapter` de `src/mocks/mockAdapter.ts`. Ese adaptador:
@@ -255,10 +275,10 @@ Toda lista maneja **carga** (skeleton), **vacío** (`EmptyState`) y **error**. T
 **Cliente**
 - `/cliente/inicio`: saludo, tarjetas de noticias/promociones del técnico, resumen de reparaciones en proceso y accesos rápidos.
 - `/cliente/reparaciones`: `Tabs` En proceso / Terminadas; tarjeta o fila con dispositivo, estado (`OrderStatusBadge`), progreso y fecha estimada.
-- `/cliente/reparaciones/:id`: `Timeline`, datos del dispositivo, costos, abonos y saldo, fotos, garantía; botón "Dejar reseña" (`Rating` + comentario) **solo si `ENTREGADO` y sin reseña**; si la orden está `ESPERANDO_APROBACION` mostrar un aviso ("El taller espera tu confirmación; escríbenos por el chat"). **No hay botón de aprobar aquí:** la cotización se aprueba o rechaza en `/cliente/cotizar`.
+- `/cliente/reparaciones/:id`: `Timeline`, datos del dispositivo, costos, abonos y saldo, fotos, garantía; botón "Dejar reseña" (`Rating` + comentario) **solo si `ENTREGADO` y sin reseña**; si la orden está `ESPERANDO_APROBACION` mostrar un aviso ("El taller espera tu confirmación; escríbenos por el chat"). La cotización se aprueba o rechaza en `/cliente/cotizar`. **Opcional:** con la orden en `ESPERANDO_APROBACION` se pueden mostrar los botones "Aprobar" / "Rechazar" (con motivo opcional) que llaman a `PATCH /api/ordenes/{id}/respuesta`; el aviso del chat se mantiene.
 - `/cliente/dispositivos`: lista, crear, editar y desactivar (modal).
 - `/cliente/cotizar`: formulario paso a paso (dispositivo propio o nuevo → marca → modelo → problema o mantenimiento → descripción). Resultado: desglose (materiales, mano de obra, margen, total, fecha estimada, vigencia) y botones "Aprobar" / "Rechazar". Si queda `PENDIENTE_REVISION`, mensaje de espera. Debajo, la lista de "Mis cotizaciones" (`GET /api/cotizaciones`) con `CotizacionStatusBadge`; una `COTIZADA` permite aprobar o rechazar, y una `APROBADA` enlaza a la reparación (`ordenId`). Las opciones del formulario salen de `GET /api/catalogo/opciones`; si el cliente no encuentra su marca, modelo o problema, permitir escribirlo libremente.
-- `/cliente/domicilio`: lista de solicitudes y formulario (tipo recogida/entrega, orden, dirección, barrio, referencias, ventana horaria). Al crear, mostrar el botón "Enviar por WhatsApp" que abre `whatsappUrl` en pestaña nueva. Botón "Cancelar" con motivo mientras no esté `RECOGIDA`/`ENTREGADA`.
+- `/cliente/domicilio`: lista de solicitudes y formulario (tipo recogida/entrega, orden, dirección, barrio, referencias, ventana horaria). Al crear, mostrar el botón "Enviar por WhatsApp" que abre `whatsappUrl` en pestaña nueva. Botón "Cancelar" con motivo (obligatorio) solo mientras esté `PENDIENTE` o `CONFIRMADA`. En el formulario, "Entrega" solo se ofrece para órdenes `REPARADO` y "Recogida" para órdenes `RECIBIDO` o sin orden.
 - `/cliente/tienda`: una sección por marca (acordeón o pestañas), filtros por modelo y categoría, buscador; cada enlace se abre en pestaña nueva con `rel="noopener noreferrer"`.
 - `/cliente/chat`: conversación única con el técnico (burbujas con hora, campo de envío, no leídos).
 - `/cliente/notificaciones`, `/cliente/perfil` (datos y preferencias de canales).
@@ -267,12 +287,12 @@ Toda lista maneja **carga** (skeleton), **vacío** (`EmptyState`) y **error**. T
 - `/taller/inicio`: `StatCard` (órdenes en proceso, entregas de hoy, alertas de stock, satisfacción) y lista de próximas entregas por prioridad.
 - `/taller/reparaciones`: tabla filtrable (grupo, estado, prioridad, cliente) con progreso; botón "Registrar recepción" (modal: cliente, dispositivo, falla, prioridad, fotos).
 - `/taller/reparaciones/:id`: cambio de estado (solo transiciones válidas), prioridad, diagnóstico, **materiales usados** (agregar y ver costo), fotos, abonos, `Timeline`.
-- `/taller/calendario`: vista de semana (y mes) construida con CSS Grid, entregas por día y hora ordenadas por prioridad con `PriorityBadge`; clic abre la orden.
+- `/taller/calendario`: vista de semana (y mes) construida con CSS Grid con los `EventoCalendario` (cada trabajo de `inicio` a `fin`, un trabajo largo cruza varios días), `PriorityBadge`; clic abre la orden. Pide los datos con `desde` y `hasta` de la semana o mes visible.
 - `/taller/chat`: lista de clientes (con no leídos) + conversación seleccionada; botón "Avisar por WhatsApp" (`wa.me`).
 - `/taller/noticias`: crear, editar y eliminar noticias/promociones (título, texto, enlace, vigencia).
 - `/taller/materiales`: inventario (stock, mínimo, `StockBadge`), registrar compra (cantidad y costo), alertas destacadas arriba.
 - `/taller/servicios` y `/taller/configuracion`: catálogo de servicios (horas y materiales); tarifa por hora, margen %, horas por día, horario, contacto de la mensajería.
-- `/taller/domicilios`: solicitudes con acciones de confirmar, recogida y entrega.
+- `/taller/domicilios`: solicitudes (filtro por estado) con las acciones válidas según el tipo: Confirmar → Marcar recogida (o entregada). El técnico no cancela.
 - `/taller/estadisticas`: carga de trabajo (semana/mes), proyectos (en proceso / terminados / no iniciados), satisfacción (promedio y distribución), ingresos y gastos, materiales por agotarse. Gráficas con `recharts` o barras CSS.
 - `/taller/resenas`, `/taller/notificaciones`.
 

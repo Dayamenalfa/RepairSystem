@@ -9,6 +9,8 @@ import com.repairsystem.api.domain.Prioridad;
 import com.repairsystem.api.domain.Rol;
 import com.repairsystem.api.domain.Tecnico;
 import com.repairsystem.api.presentation.dto.DispositivoDtos.DispositivoResponse;
+import com.repairsystem.api.presentation.dto.OrdenDtos.AccionAprobacion;
+import com.repairsystem.api.presentation.dto.OrdenDtos.AjustarCostosRequest;
 import com.repairsystem.api.presentation.dto.OrdenDtos.CambiarEstadoRequest;
 import com.repairsystem.api.presentation.dto.OrdenDtos.CambiarPrioridadRequest;
 import com.repairsystem.api.presentation.dto.OrdenDtos.CrearOrdenRequest;
@@ -17,6 +19,7 @@ import com.repairsystem.api.presentation.dto.OrdenDtos.MaterialUsadoResponse;
 import com.repairsystem.api.presentation.dto.OrdenDtos.OrdenResponse;
 import com.repairsystem.api.presentation.dto.OrdenDtos.PagoResponse;
 import com.repairsystem.api.presentation.dto.OrdenDtos.PasoLineaTiempo;
+import com.repairsystem.api.presentation.dto.OrdenDtos.RespuestaOrdenRequest;
 import com.repairsystem.api.presentation.dto.OrdenDtos.SeguimientoResponse;
 import com.repairsystem.api.presentation.dto.PageResponse;
 import com.repairsystem.api.presentation.dto.PagoDtos.PagosResponse;
@@ -29,10 +32,12 @@ import com.repairsystem.api.repository.OrdenEstadoHistorialRepository;
 import com.repairsystem.api.repository.OrdenFiltro;
 import com.repairsystem.api.repository.OrdenReparacionRepository;
 import com.repairsystem.api.repository.PagoRepository;
+import com.repairsystem.api.repository.ResenaRepository;
 import com.repairsystem.api.repository.TecnicoRepository;
 import com.repairsystem.api.repository.UsuarioRepository;
 import com.repairsystem.api.security.AuthenticatedUser;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.data.domain.PageRequest;
@@ -56,6 +61,8 @@ public class OrdenService {
     private final CodigoSeguimientoGenerator generador;
     private final MaterialOrdenRepository materialesOrden;
     private final PagoRepository pagos;
+    private final ResenaRepository resenas;
+    private final AgendaService agenda;
 
     public OrdenService(
             OrdenReparacionRepository ordenes,
@@ -67,7 +74,9 @@ public class OrdenService {
             UsuarioRepository usuarios,
             CodigoSeguimientoGenerator generador,
             MaterialOrdenRepository materialesOrden,
-            PagoRepository pagos) {
+            PagoRepository pagos,
+            ResenaRepository resenas,
+            AgendaService agenda) {
         this.ordenes = ordenes;
         this.busqueda = busqueda;
         this.historial = historial;
@@ -78,6 +87,8 @@ public class OrdenService {
         this.generador = generador;
         this.materialesOrden = materialesOrden;
         this.pagos = pagos;
+        this.resenas = resenas;
+        this.agenda = agenda;
     }
 
     @Transactional(readOnly = true)
@@ -122,6 +133,7 @@ public class OrdenService {
         o.setGarantiaDias(r.garantiaDias() == null ? GARANTIA_POR_DEFECTO_DIAS : r.garantiaDias());
         ordenes.save(o);
         registrar(o, EstadoOrden.RECIBIDO, "Equipo recibido en el taller", usuario.id());
+        agenda.replanificar();
         return aDetalle(o);
     }
 
@@ -141,6 +153,7 @@ public class OrdenService {
             o.setFechaEntrega(Instant.now());
         }
         registrar(o, destino, r.nota(), usuario.id());
+        agenda.replanificar();
         return aDetalle(o);
     }
 
@@ -148,7 +161,50 @@ public class OrdenService {
     public OrdenResponse cambiarPrioridad(Long id, CambiarPrioridadRequest r) {
         OrdenReparacion o = ordenes.findById(id).orElseThrow(OrdenService::noEncontrada);
         o.setPrioridad(r.prioridad());
+        agenda.replanificar();
         return aRespuesta(o);
+    }
+
+    /**
+     * El cliente responde cuando el técnico dejó la orden en ESPERANDO_APROBACION (por ejemplo, por un costo
+     * extra encontrado en el diagnóstico): aprobar sigue con la reparación y rechazar cancela la orden.
+     */
+    @Transactional
+    public OrdenDetalleResponse responderAprobacion(AuthenticatedUser usuario, Long id, RespuestaOrdenRequest r) {
+        OrdenReparacion o = visible(usuario, id);
+        if (o.getEstado() != EstadoOrden.ESPERANDO_APROBACION) {
+            throw new ApiException(HttpStatus.CONFLICT, "Esta reparación no está esperando tu aprobación");
+        }
+        if (r.accion() == AccionAprobacion.APROBAR) {
+            o.setEstado(EstadoOrden.EN_REPARACION);
+            registrar(o, EstadoOrden.EN_REPARACION, "El cliente aprobó continuar con la reparación", usuario.id());
+        } else {
+            o.setEstado(EstadoOrden.CANCELADO);
+            String motivo = r.motivo() == null || r.motivo().isBlank() ? "" : ". Motivo: " + r.motivo().trim();
+            registrar(o, EstadoOrden.CANCELADO, "El cliente no aprobó la reparación" + motivo, usuario.id());
+        }
+        agenda.replanificar();
+        return aDetalle(o);
+    }
+
+    /** El técnico fija las horas de trabajo y la mano de obra (por ejemplo, después del diagnóstico). */
+    @Transactional
+    public OrdenDetalleResponse ajustarCostos(Long id, AjustarCostosRequest r) {
+        if (r.horasEstimadas() == null && r.costoManoObra() == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Indica las horas estimadas o el costo de mano de obra");
+        }
+        OrdenReparacion o = ordenes.findById(id).orElseThrow(OrdenService::noEncontrada);
+        if (o.getEstado() == EstadoOrden.ENTREGADO || o.getEstado() == EstadoOrden.CANCELADO) {
+            throw new ApiException(HttpStatus.CONFLICT, "No se pueden cambiar los costos de una orden " + o.getEstado());
+        }
+        if (r.horasEstimadas() != null) {
+            o.setHorasEstimadas(r.horasEstimadas().setScale(1, RoundingMode.HALF_UP));
+        }
+        if (r.costoManoObra() != null) {
+            o.setCostoManoObra(r.costoManoObra().setScale(2, RoundingMode.HALF_UP));
+        }
+        agenda.replanificar();
+        return aDetalle(o);
     }
 
     /** Consulta pública por código: solo datos del equipo y del avance, nada personal. */
@@ -207,7 +263,8 @@ public class OrdenService {
                 aRespuesta(o),
                 lineaTiempo(o.getId()),
                 usados.stream().map(OrdenMaterialService::aRespuesta).toList(),
-                abonos.stream().map(PagosResponse::aRespuesta).toList());
+                abonos.stream().map(PagosResponse::aRespuesta).toList(),
+                resenas.findByOrdenId(o.getId()).map(ResenaService::aRespuesta).orElse(null));
     }
 
     /** El total es mano de obra + materiales usados; el saldo descuenta los abonos registrados. */

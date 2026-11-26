@@ -3,11 +3,13 @@ package com.repairsystem.api.presentation;
 import com.repairsystem.api.domain.EstadoOrden;
 import com.repairsystem.api.domain.GrupoEstado;
 import com.repairsystem.api.domain.Prioridad;
+import com.repairsystem.api.presentation.dto.OrdenDtos.AjustarCostosRequest;
 import com.repairsystem.api.presentation.dto.OrdenDtos.CambiarEstadoRequest;
 import com.repairsystem.api.presentation.dto.OrdenDtos.CambiarPrioridadRequest;
 import com.repairsystem.api.presentation.dto.OrdenDtos.CrearOrdenRequest;
 import com.repairsystem.api.presentation.dto.OrdenDtos.OrdenDetalleResponse;
 import com.repairsystem.api.presentation.dto.OrdenDtos.OrdenResponse;
+import com.repairsystem.api.presentation.dto.OrdenDtos.RespuestaOrdenRequest;
 import com.repairsystem.api.presentation.dto.PageResponse;
 import com.repairsystem.api.repository.OrdenFiltro;
 import com.repairsystem.api.security.AuthenticatedUser;
@@ -81,5 +83,20 @@ public class OrdenController {
     @PatchMapping("/{id}/prioridad")
     public OrdenResponse cambiarPrioridad(@PathVariable Long id, @Valid @RequestBody CambiarPrioridadRequest peticion) {
         return servicio.cambiarPrioridad(id, peticion);
+    }
+
+    /** Cliente: aprueba o rechaza cuando la orden está en ESPERANDO_APROBACION. */
+    @PatchMapping("/{id}/respuesta")
+    public OrdenDetalleResponse responder(
+            @AuthenticationPrincipal AuthenticatedUser usuario,
+            @PathVariable Long id,
+            @Valid @RequestBody RespuestaOrdenRequest peticion) {
+        return servicio.responderAprobacion(usuario, id, peticion);
+    }
+
+    /** Técnico: horas estimadas y costo de mano de obra. */
+    @PatchMapping("/{id}/costos")
+    public OrdenDetalleResponse ajustarCostos(@PathVariable Long id, @Valid @RequestBody AjustarCostosRequest peticion) {
+        return servicio.ajustarCostos(id, peticion);
     }
 }

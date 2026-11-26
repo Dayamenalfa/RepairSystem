@@ -182,12 +182,15 @@ curl -s -X PATCH http://localhost:8080/api/cotizaciones/2 -H "Authorization: Bea
 |---|---|
 | Autenticación, roles y verificación de técnicos (RF-001 a RF-003) | Listo |
 | Dispositivos (RF-005) y clientes para el técnico | Listo |
-| Órdenes de reparación y seguimiento (RF-006, RF-007) | Listo. Falta subir fotos |
+| Órdenes de reparación y seguimiento (RF-006, RF-007) | Listo, con aprobación del cliente y ajuste de costos. Falta subir fotos |
 | Inventario de materiales, proveedores y uso por orden (RF-016) | Listo. Falta el panel de estadísticas de gastos |
 | Pagos y abonos (RF-018) | Listo |
 | Recuperación de contraseña (RF-004) | Pendiente (requiere envío de correo) |
 | Configuración del taller y catálogo de servicios (RF-008) | Listo |
-| Cotización con aprobación del cliente (RF-009) | Listo. La fecha de entrega usa la cola de órdenes; la asignación por prioridad es del calendario (RF-011) |
-| Domicilio, calendario, chat, noticias, tienda, reseñas, estadísticas, notificaciones | Pendientes |
+| Cotización con aprobación del cliente (RF-009) | Listo |
+| Calendario y fecha de entrega por prioridad (RF-011) | Listo |
+| Domicilios por WhatsApp (RF-010) | Listo |
+| Reseñas (RF-015) | Listo |
+| Chat, noticias, tienda, estadísticas, notificaciones | Pendientes |
 
 Con `app.seed.demo-users=true` (perfil `dev`) se crean, además de los usuarios de prueba, 3 dispositivos y 4 órdenes de ejemplo para `cliente@demo.com` en distintos estados, 4 materiales (dos en alerta de stock) y abonos en dos órdenes. También la configuración del taller (tarifa 30.000 por hora, margen 20 %, 6 horas por día) y 4 servicios de catálogo (cambio de pantalla Samsung Galaxy A54, cambio de batería Samsung, mantenimiento Lenovo y limpieza PlayStation 5).
