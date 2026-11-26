@@ -33,6 +33,7 @@ import com.repairsystem.api.repository.OrdenEstadoHistorialRepository;
 import com.repairsystem.api.repository.OrdenFiltro;
 import com.repairsystem.api.repository.OrdenReparacionRepository;
 import com.repairsystem.api.repository.PagoRepository;
+import com.repairsystem.api.repository.FotoOrdenRepository;
 import com.repairsystem.api.repository.ResenaRepository;
 import com.repairsystem.api.repository.TecnicoRepository;
 import com.repairsystem.api.repository.UsuarioRepository;
@@ -63,6 +64,7 @@ public class OrdenService {
     private final MaterialOrdenRepository materialesOrden;
     private final PagoRepository pagos;
     private final ResenaRepository resenas;
+    private final FotoOrdenRepository fotos;
     private final AgendaService agenda;
     private final Notificador notificador;
 
@@ -78,6 +80,7 @@ public class OrdenService {
             MaterialOrdenRepository materialesOrden,
             PagoRepository pagos,
             ResenaRepository resenas,
+            FotoOrdenRepository fotos,
             AgendaService agenda,
             Notificador notificador) {
         this.ordenes = ordenes;
@@ -91,6 +94,7 @@ public class OrdenService {
         this.materialesOrden = materialesOrden;
         this.pagos = pagos;
         this.resenas = resenas;
+        this.fotos = fotos;
         this.agenda = agenda;
         this.notificador = notificador;
     }
@@ -296,6 +300,8 @@ public class OrdenService {
                 lineaTiempo(o.getId()),
                 usados.stream().map(OrdenMaterialService::aRespuesta).toList(),
                 abonos.stream().map(PagosResponse::aRespuesta).toList(),
+                fotos.findByOrdenIdOrderByFechaCargaAscIdAsc(o.getId()).stream()
+                        .map(FotoOrdenService::aRespuesta).toList(),
                 resenas.findByOrdenId(o.getId()).map(ResenaService::aRespuesta).orElse(null));
     }
 

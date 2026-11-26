@@ -65,6 +65,7 @@ public final class OrdenDtos {
     public record PagoResponse(Long id, BigDecimal monto, String metodo, Instant fecha, String notas) {
     }
 
+    /** {@code url} es relativa al servidor de la API (por ejemplo {@code /api/archivos/fotos/ab12.jpg}). */
     public record FotoResponse(Long id, String url, String momento, String descripcion) {
     }
 
@@ -134,11 +135,17 @@ public final class OrdenDtos {
         public static OrdenDetalleResponse de(
                 OrdenResponse o, List<PasoLineaTiempo> linea, List<MaterialUsadoResponse> materiales,
                 List<PagoResponse> pagos, ResenaResponse resena) {
+            return de(o, linea, materiales, pagos, List.of(), resena);
+        }
+
+        public static OrdenDetalleResponse de(
+                OrdenResponse o, List<PasoLineaTiempo> linea, List<MaterialUsadoResponse> materiales,
+                List<PagoResponse> pagos, List<FotoResponse> fotos, ResenaResponse resena) {
             return new OrdenDetalleResponse(
                     o.id(), o.codigoSeguimiento(), o.dispositivo(), o.clienteNombre(), o.estado(), o.grupo(),
                     o.prioridad(), o.fallaReportada(), o.diagnostico(), o.horasEstimadas(), o.fechaIngreso(),
                     o.fechaEntregaEstimada(), o.fechaEntrega(), o.costoManoObra(), o.costoMateriales(), o.total(),
-                    o.saldoPendiente(), o.garantiaDias(), o.progreso(), linea, materiales, pagos, List.of(), resena);
+                    o.saldoPendiente(), o.garantiaDias(), o.progreso(), linea, materiales, pagos, fotos, resena);
         }
     }
 

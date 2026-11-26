@@ -13,6 +13,8 @@ import com.repairsystem.api.domain.TipoNotificacion;
 import com.repairsystem.api.domain.Cliente;
 import com.repairsystem.api.domain.ConfiguracionTaller;
 import com.repairsystem.api.domain.EstadoOrden;
+import com.repairsystem.api.domain.FotoOrden;
+import com.repairsystem.api.domain.MomentoFoto;
 import com.repairsystem.api.domain.OrdenEstadoHistorial;
 import com.repairsystem.api.domain.OrdenReparacion;
 import com.repairsystem.api.domain.Prioridad;
@@ -26,6 +28,7 @@ import com.repairsystem.api.presentation.error.ApiException;
 import com.repairsystem.api.repository.ClienteRepository;
 import com.repairsystem.api.repository.ConfiguracionTallerRepository;
 import com.repairsystem.api.repository.DispositivoRepository;
+import com.repairsystem.api.repository.FotoOrdenRepository;
 import com.repairsystem.api.repository.MaterialOrdenRepository;
 import com.repairsystem.api.repository.OrdenBusquedaRepository;
 import com.repairsystem.api.repository.OrdenEstadoHistorialRepository;
@@ -55,11 +58,12 @@ class OrdenServiceAprobacionTest {
     private final RegistroNotificador notificador = new RegistroNotificador();
     private final DispositivoRepository dispositivos = mock(DispositivoRepository.class);
     private final ClienteRepository clientes = mock(ClienteRepository.class);
+    private final FotoOrdenRepository fotos = mock(FotoOrdenRepository.class);
     private final OrdenService servicio = new OrdenService(
             ordenes, mock(OrdenBusquedaRepository.class), historial, dispositivos,
             clientes, tecnicos, mock(UsuarioRepository.class),
             new CodigoSeguimientoGenerator(), mock(MaterialOrdenRepository.class), mock(PagoRepository.class),
-            mock(ResenaRepository.class), agenda, notificador);
+            mock(ResenaRepository.class), fotos, agenda, notificador);
 
     private final AuthenticatedUser clienteUsuario = new AuthenticatedUser(10L, "c@demo.com", Rol.CLIENTE);
     private final Cliente cliente = TestDatos.cliente(5L, 10L);
@@ -107,6 +111,25 @@ class OrdenServiceAprobacionTest {
         assertEquals(1, guardados.size());
         assertEquals(EstadoOrden.EN_REPARACION, guardados.get(0).getEstado());
         assertTrue(guardados.get(0).getNota().contains("aprobó"));
+    }
+
+    @Test
+    void elDetalleIncluyeLasFotosDeLaOrdenConSuUrl() {
+        OrdenReparacion o = orden(EstadoOrden.RECIBIDO);
+        FotoOrden f = new FotoOrden();
+        f.setId(3L);
+        f.setOrden(o);
+        f.setRuta("fotos/aaaa.jpg");
+        f.setMomento(MomentoFoto.RECEPCION);
+        f.setDescripcion("Pantalla rota");
+        when(fotos.findByOrdenIdOrderByFechaCargaAscIdAsc(7L)).thenReturn(List.of(f));
+
+        var r = servicio.detalle(clienteUsuario, 7L);
+
+        assertEquals(1, r.fotos().size());
+        assertEquals("/api/archivos/fotos/aaaa.jpg", r.fotos().get(0).url());
+        assertEquals("RECEPCION", r.fotos().get(0).momento());
+        assertEquals("Pantalla rota", r.fotos().get(0).descripcion());
     }
 
     @Test

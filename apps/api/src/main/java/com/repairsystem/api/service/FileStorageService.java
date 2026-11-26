@@ -22,6 +22,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class FileStorageService {
 
     private static final long MAX_BYTES = 5L * 1024 * 1024;
+    private static final long MAX_BYTES_FOTO = 8L * 1024 * 1024;
 
     public record ArchivoGuardado(String nombreOriginal, TipoArchivo tipo, String ruta) {
     }
@@ -65,6 +66,40 @@ public class FileStorageService {
             return new ArchivoGuardado(original, tipo, "certificados/" + nombre);
         } catch (IOException e) {
             throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "No se pudo guardar el archivo");
+        }
+    }
+
+    /** Guarda la foto de una orden con un nombre aleatorio. Solo JPG y PNG, máximo 8 MB. */
+    public ArchivoGuardado guardarFoto(MultipartFile archivo) {
+        if (archivo == null || archivo.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Debes adjuntar la foto");
+        }
+        if (archivo.getSize() > MAX_BYTES_FOTO) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "La foto supera el tamaño máximo (8 MB)");
+        }
+        String original = StringUtils.cleanPath(archivo.getOriginalFilename() == null ? "foto" : archivo.getOriginalFilename());
+        TipoArchivo tipo = switch (extension(original)) {
+            case "jpg", "jpeg" -> TipoArchivo.JPG;
+            case "png" -> TipoArchivo.PNG;
+            default -> throw new ApiException(HttpStatus.BAD_REQUEST, "Formato no permitido. Usa JPG o PNG");
+        };
+        try {
+            byte[] cabecera;
+            try (InputStream in = archivo.getInputStream()) {
+                cabecera = in.readNBytes(8);
+            }
+            if (!firmaValida(tipo, cabecera)) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "El contenido del archivo no es una imagen válida");
+            }
+            Path carpeta = raiz.resolve("fotos");
+            Files.createDirectories(carpeta);
+            String nombre = UUID.randomUUID() + (tipo == TipoArchivo.PNG ? ".png" : ".jpg");
+            try (InputStream in = archivo.getInputStream()) {
+                Files.copy(in, carpeta.resolve(nombre));
+            }
+            return new ArchivoGuardado(original, tipo, "fotos/" + nombre);
+        } catch (IOException e) {
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "No se pudo guardar la foto");
         }
     }
 

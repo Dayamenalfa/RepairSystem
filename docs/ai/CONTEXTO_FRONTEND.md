@@ -129,6 +129,7 @@ export interface OrdenDetalle extends Orden {
   lineaTiempo: PasoLineaTiempo[]; materiales: MaterialUsado[]; pagos: Pago[]
   fotos: FotoOrden[]; resena?: Resena
 }
+// url es relativa a la API (p. ej. /api/archivos/fotos/ab12.jpg): se usa como `${import.meta.env.VITE_API_URL}${foto.url}`
 export interface FotoOrden { id: number; url: string; momento: 'RECEPCION' | 'PROCESO' | 'ENTREGA'; descripcion?: string }
 export interface Pago { id: number; monto: number; metodo: MetodoPago; fecha: string; notas?: string }
 
@@ -294,6 +295,11 @@ export interface TecnicoPendiente { id: number; nombres: string; apellidos: stri
 - `GET /api/estadisticas/resumen|carga-trabajo|proyectos|satisfaccion|finanzas` son del técnico. `carga-trabajo` y `finanzas` aceptan `?periodo=SEMANA|MES` y traen todos los días del periodo (con ceros). `satisfaccion.distribucion` siempre trae las 5 calificaciones.
 - Nueva notificación `MENSAJE_NUEVO` (una sola mientras la otra persona no lea). `enlaceInterno`: `/taller/chat` o `/cliente/chat`.
 
+**Recuperación de contraseña y fotos (resumen para los mocks; detalle en `contrato-api.md`):**
+- `POST /api/auth/recuperar-password` → `200 { mensaje }` siempre. `POST /api/auth/verificar-codigo` → `{ tokenTemporal }` (`400` si el código es incorrecto). `POST /api/auth/restablecer-password` → `204`.
+- `POST /api/ordenes/{id}/fotos` es `multipart/form-data` con los campos `archivo`, `momento` y `descripcion` (opcional), **una foto por petición**, y responde `201` con la `FotoOrden`. Solo JPG o PNG, máximo 8 MB, máximo 12 fotos por orden. Antes de subir conviene reducir la imagen (unos 1600 px de ancho) y convertirla a JPG.
+- `GET /api/ordenes/{id}` trae `fotos: FotoOrden[]`. El `url` de cada foto se completa con la dirección base de la API.
+
 - Los mocks deben generar notificaciones cuando pasa algo (cambio de estado de una orden, domicilio, noticia nueva…), con `enlaceInterno` a la pantalla correspondiente.
 
 ## 6. Mocks (datos de prueba)
@@ -316,7 +322,7 @@ Toda lista maneja **carga** (skeleton), **vacío** (`EmptyState`) y **error**. T
 - `/login`: correo y contraseña; redirige según el rol. Enlaces a registro y a recuperar contraseña.
 - `/registro` (cliente): nombres, apellidos, documento, correo, teléfono, dirección, contraseña, casilla de **tratamiento de datos** obligatoria.
 - `/registro-tecnico`: lo anterior + nombre del taller + `FileUpload` del certificado (PDF/JPG/PNG, máx. 5 MB). Mensaje final: "Tu cuenta será revisada por nuestro equipo".
-- `/recuperar-password`: 3 pasos (correo → código de 6 dígitos → nueva contraseña).
+- `/recuperar-password`: 3 pasos (correo → código de 6 dígitos → nueva contraseña). Paso 1: `POST /api/auth/recuperar-password` responde siempre igual (mostrar "Si el correo está registrado, te enviamos un código" y pasar al paso 2; sin reenviar antes de 60 s). Paso 2: `POST /api/auth/verificar-codigo` devuelve `{ tokenTemporal }`; el código vence a los 15 minutos y tras 5 errores hay que pedir otro. Paso 3: `POST /api/auth/restablecer-password` con ese token (vale 10 minutos) y la nueva contraseña (mismas reglas que el registro); responde `204` y se lleva a `/login` con un aviso de éxito. En los mocks, el código válido puede ser siempre `123456`.
 - `/seguimiento/:codigo`: estado y `Timeline` de la orden, sin datos personales.
 - `/privacidad`: política de tratamiento de datos (texto de ejemplo).
 
