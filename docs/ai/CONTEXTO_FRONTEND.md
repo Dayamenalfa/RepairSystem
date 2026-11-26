@@ -200,6 +200,29 @@ export interface AjustarCostosRequest { horasEstimadas?: number; costoManoObra?:
 export interface Conversacion { id: number; clienteId: number; clienteNombre: string; ultimoMensaje?: string; noLeidos: number; fecha?: string }
 export interface Mensaje { id: number; conversacionId: number; remitenteRol: 'CLIENTE' | 'TECNICO'; texto: string; fecha: string; leido: boolean }
 
+// Estadísticas (solo técnico)
+export type PeriodoEstadistica = 'SEMANA' | 'MES'
+export interface ResumenEstadisticas {
+  ordenesEnProceso: number; ordenesNoIniciadas: number; entregasHoy: number; alertasStock: number
+  satisfaccionPromedio: number | null; totalResenas: number
+  domiciliosPendientes: number; cotizacionesPorRevisar: number; mensajesSinLeer: number
+}
+export interface DiaCarga { fecha: string; ingresadas: number; entregadas: number; horasProgramadas: number }
+export interface CargaTrabajo {
+  periodo: PeriodoEstadistica; desde: string; hasta: string; dias: DiaCarga[]
+  totalIngresadas: number; totalEntregadas: number; totalHorasProgramadas: number
+}
+export interface ProyectosEstadistica {
+  noIniciadas: number; enProceso: number; terminadas: number; canceladas: number; total: number
+  porEstado: Record<EstadoOrden, number>
+}
+export interface Satisfaccion { promedio: number | null; total: number; distribucion: { calificacion: number; cantidad: number }[] }
+export interface DiaFinanzas { fecha: string; ingresos: number; gastos: number }
+export interface Finanzas {
+  periodo: PeriodoEstadistica; desde: string; hasta: string; dias: DiaFinanzas[]
+  totalIngresos: number; totalGastos: number; balance: number
+}
+
 export interface Noticia {
   id: number; titulo: string; texto: string; enlace?: string; imagenUrl?: string
   publicadaDesde: string; vigenteHasta?: string; vigente: boolean   // el cliente solo recibe las vigentes
@@ -215,7 +238,7 @@ export interface ResenasResponse { promedio: number | null; total: number; resen
 
 export type TipoNotificacion =
   | 'ORDEN_CREADA' | 'ORDEN_ESTADO' | 'ORDEN_RESPUESTA' | 'COTIZACION_REVISION' | 'COTIZACION_APROBADA'
-  | 'DOMICILIO_NUEVO' | 'DOMICILIO_ESTADO' | 'RESENA_NUEVA' | 'STOCK_BAJO' | 'NOTICIA'
+  | 'DOMICILIO_NUEVO' | 'DOMICILIO_ESTADO' | 'RESENA_NUEVA' | 'STOCK_BAJO' | 'NOTICIA' | 'MENSAJE_NUEVO'
 export interface Notificacion { id: number; tipo: TipoNotificacion; titulo: string; mensaje: string; enlaceInterno?: string; leida: boolean; fecha: string }
 export type CanalNotificacion = 'APP' | 'CORREO' | 'TELEGRAM'
 export interface PreferenciaNotificacion { canal: CanalNotificacion; activo: boolean; telegramChatId?: string }
@@ -264,6 +287,13 @@ export interface TecnicoPendiente { id: number; nombres: string; apellidos: stri
 - `GET /api/tienda/marcas` devuelve `MarcaTienda[]` y `GET /api/tienda/enlaces?marca&modelo&categoria&q` devuelve `EnlaceTienda[]` (arreglos). Con `modelo` salen los de ese modelo y los generales de la marca. `POST/PUT/DELETE /api/tienda/enlaces` son del técnico. Los filtros no distinguen mayúsculas.
 - `GET /api/notificaciones?soloNoLeidas&page&size` devuelve una **página** de `Notificacion`. El contador de la campana es `GET /api/notificaciones?soloNoLeidas=true&size=1` → `totalElements`. `PATCH /api/notificaciones/{id}/leida` devuelve la notificación; `PATCH /api/notificaciones/leidas` responde `204`.
 - `GET /api/notificaciones/preferencias` devuelve siempre 3 filas (`APP`, `CORREO`, `TELEGRAM`; solo `APP` activa por defecto). `PUT` recibe un arreglo con los canales que cambian y devuelve las 3 filas; activar `TELEGRAM` exige `telegramChatId` numérico. Hoy solo `APP` se entrega de verdad.
+**Chat y estadísticas (resumen para los mocks; detalle en `contrato-api.md`):**
+- `GET /api/chat/conversaciones` devuelve un **arreglo**: al cliente, solo la suya (se crea sola); al técnico, todas con la más reciente primero. El técnico puede abrir una con `POST /api/chat/conversaciones { clienteId }`. `noLeidos` es lo que le falta leer a quien consulta.
+- `GET /api/chat/conversaciones/{id}/mensajes?page&size` devuelve una **página** del más reciente al más antiguo: hay que invertirla para pintar las burbujas. `POST` (`201`, `texto` máx. 2000) y `PATCH .../leido` (`204`, se llama al abrir la conversación).
+- No hay WebSocket: consultar cada 5–10 s la conversación abierta y la lista (un `setInterval` o `refetchInterval` que se detiene cuando la pestaña no está visible). Los mocks pueden simular una respuesta del taller unos segundos después.
+- `GET /api/estadisticas/resumen|carga-trabajo|proyectos|satisfaccion|finanzas` son del técnico. `carga-trabajo` y `finanzas` aceptan `?periodo=SEMANA|MES` y traen todos los días del periodo (con ceros). `satisfaccion.distribucion` siempre trae las 5 calificaciones.
+- Nueva notificación `MENSAJE_NUEVO` (una sola mientras la otra persona no lea). `enlaceInterno`: `/taller/chat` o `/cliente/chat`.
+
 - Los mocks deben generar notificaciones cuando pasa algo (cambio de estado de una orden, domicilio, noticia nueva…), con `enlaceInterno` a la pantalla correspondiente.
 
 ## 6. Mocks (datos de prueba)
@@ -302,7 +332,7 @@ Toda lista maneja **carga** (skeleton), **vacío** (`EmptyState`) y **error**. T
 - `/cliente/notificaciones` (lista paginada, marcar una o todas como leídas; clic abre `enlaceInterno`), `/cliente/perfil` (datos y preferencias de canales: tres interruptores `APP`, `CORREO` y `TELEGRAM` con campo de ID de chat; aclarar que hoy solo la app envía avisos). La campana de la cabecera usa el contador de no leídas.
 
 **Técnico**
-- `/taller/inicio`: `StatCard` (órdenes en proceso, entregas de hoy, alertas de stock, satisfacción) y lista de próximas entregas por prioridad.
+- `/taller/inicio`: `StatCard` (órdenes en proceso, entregas de hoy, alertas de stock, satisfacción; salen de `GET /api/estadisticas/resumen`, que también trae domicilios pendientes, cotizaciones por revisar y mensajes sin leer) y lista de próximas entregas por prioridad.
 - `/taller/reparaciones`: tabla filtrable (grupo, estado, prioridad, cliente) con progreso; botón "Registrar recepción" (modal: cliente, dispositivo, falla, prioridad, fotos).
 - `/taller/reparaciones/:id`: cambio de estado (solo transiciones válidas), prioridad, diagnóstico, **materiales usados** (agregar y ver costo), fotos, abonos, `Timeline`.
 - `/taller/calendario`: vista de semana (y mes) construida con CSS Grid con los `EventoCalendario` (cada trabajo de `inicio` a `fin`, un trabajo largo cruza varios días), `PriorityBadge`; clic abre la orden. Pide los datos con `desde` y `hasta` de la semana o mes visible.
