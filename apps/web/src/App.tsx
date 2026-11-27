@@ -18,6 +18,11 @@ import { ClienteReparacionesPage } from '@/pages/cliente/ClienteReparacionesPage
 import { ClienteReparacionDetallePage } from '@/pages/cliente/ClienteReparacionDetallePage'
 import { ClienteDispositivosPage } from '@/pages/cliente/ClienteDispositivosPage'
 import { ClienteNotificacionesPage } from '@/pages/cliente/ClienteNotificacionesPage'
+import { ClienteCotizarPage } from '@/pages/cliente/ClienteCotizarPage'
+import { ClienteDomicilioPage } from '@/pages/cliente/ClienteDomicilioPage'
+import { ClienteTiendaPage } from '@/pages/cliente/ClienteTiendaPage'
+import { ClienteChatPage } from '@/pages/cliente/ClienteChatPage'
+import { ClientePerfilPage } from '@/pages/cliente/ClientePerfilPage'
 import { AdminTecnicosPage } from '@/pages/admin/AdminTecnicosPage'
 import { TecnicoInicioPage } from '@/pages/taller/TecnicoInicioPage'
 import { TecnicoReparacionesPage } from '@/pages/taller/TecnicoReparacionesPage'
@@ -52,25 +57,11 @@ export function App() {
             <Route path="/cliente/dispositivos" element={<ClienteDispositivosPage />} />
             <Route path="/cliente/notificaciones" element={<ClienteNotificacionesPage />} />
 
-            {/* Los que siguen son de H5 y se quedan como placeholder por ahora */}
-            <Route
-              path="/cliente/cotizar"
-              element={<PlaceholderPage title="Cotizar reparación" hito="H5" />}
-            />
-            <Route
-              path="/cliente/domicilio"
-              element={<PlaceholderPage title="Recogida y entrega a domicilio" hito="H5" />}
-            />
-            <Route path="/cliente/tienda" element={<PlaceholderPage title="Tienda" hito="H5" />} />
-            <Route
-              path="/cliente/chat"
-              element={<PlaceholderPage title="Chat con el técnico" hito="H5" />}
-            />
-            {/* Nota: Perfil no estaba en el plan de H4, se hará en otro hito */}
-            <Route
-              path="/cliente/perfil"
-              element={<PlaceholderPage title="Mi perfil" hito="H5+" />}
-            />
+            <Route path="/cliente/cotizar" element={<ClienteCotizarPage />} />
+            <Route path="/cliente/domicilio" element={<ClienteDomicilioPage />} />
+            <Route path="/cliente/tienda" element={<ClienteTiendaPage />} />
+            <Route path="/cliente/chat" element={<ClienteChatPage />} />
+            <Route path="/cliente/perfil" element={<ClientePerfilPage />} />
           </Route>
         </Route>
 

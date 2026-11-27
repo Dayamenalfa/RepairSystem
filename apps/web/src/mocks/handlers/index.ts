@@ -3,7 +3,10 @@ import type { SeedUsuario } from '../seed'
 import { adminRoutes } from './admin'
 import { authRoutes } from './auth'
 import { calendarioRoutes } from './calendario'
+import { chatRoutes } from './chat'
 import { clientesRoutes } from './clientes'
+import { cotizacionesRoutes } from './cotizaciones'
+import { domiciliosRoutes } from './domicilios'
 import { archivosRoutes } from './archivos'
 import { dispositivosRoutes } from './dispositivos'
 import { estadisticasRoutes } from './estadisticas'
@@ -13,6 +16,7 @@ import { notificacionesRoutes } from './notificaciones'
 import { ordenesRoutes } from './ordenes'
 import { seguimientoRoutes } from './seguimiento'
 import { tallerRoutes } from './taller'
+import { tiendaRoutes } from './tienda'
 
 export interface HandlerContext {
   method: string
@@ -65,7 +69,10 @@ export const allRoutes: RouteDef[] = [
   ...archivosRoutes,
   ...authRoutes,
   ...calendarioRoutes,
+  ...chatRoutes,
   ...clientesRoutes,
+  ...cotizacionesRoutes,
+  ...domiciliosRoutes,
   ...dispositivosRoutes,
   ...estadisticasRoutes,
   ...materialesRoutes,
@@ -74,6 +81,7 @@ export const allRoutes: RouteDef[] = [
   ...ordenesRoutes,
   ...seguimientoRoutes,
   ...tallerRoutes,
+  ...tiendaRoutes,
 ]
 
 export type { ApiError }

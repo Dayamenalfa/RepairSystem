@@ -83,3 +83,43 @@ export const rechazoTecnicoSchema = z.object({
     .max(300, 'Máximo 300 caracteres'),
 })
 export type RechazoTecnicoFormValues = z.infer<typeof rechazoTecnicoSchema>
+
+// ─── Cliente II (H5) ──────────────────────────────────────────────
+export const cotizacionSchema = z.object({
+  dispositivoId: z.string(), // '' = otro equipo (se escribe)
+  tipoDispositivo: z.string(),
+  marca: z.string().max(50, 'Máximo 50 caracteres'),
+  modelo: z.string().max(80, 'Máximo 80 caracteres'),
+  problema: z.string().trim().min(3, 'Indica el problema').max(200, 'Máximo 200 caracteres'),
+  descripcion: z.string().max(500, 'Máximo 500 caracteres'),
+})
+export type CotizacionFormValues = z.infer<typeof cotizacionSchema>
+
+const hoy = () => new Date().toISOString().slice(0, 10)
+
+export const domicilioSchema = z.object({
+  tipo: z.enum(['RECOGIDA', 'ENTREGA']),
+  ordenId: z.string(),
+  direccion: z
+    .string()
+    .trim()
+    .min(5, 'Escribe la dirección completa')
+    .max(200, 'Máximo 200 caracteres'),
+  barrio: z.string().max(80, 'Máximo 80 caracteres'),
+  referencias: z.string().max(200, 'Máximo 200 caracteres'),
+  ventanaHoraria: z.string().max(50, 'Máximo 50 caracteres'),
+  fechaPreferida: z
+    .string()
+    .refine((v) => v === '' || v >= hoy(), 'La fecha no puede ser anterior a hoy'),
+})
+export type DomicilioFormValues = z.infer<typeof domicilioSchema>
+
+export const cancelarDomicilioSchema = z.object({
+  motivo: z.string().trim().min(3, 'Indica el motivo').max(200, 'Máximo 200 caracteres'),
+})
+export type CancelarDomicilioFormValues = z.infer<typeof cancelarDomicilioSchema>
+
+export const mensajeSchema = z.object({
+  texto: z.string().trim().min(1, 'Escribe un mensaje').max(2000, 'Máximo 2000 caracteres'),
+})
+export type MensajeFormValues = z.infer<typeof mensajeSchema>

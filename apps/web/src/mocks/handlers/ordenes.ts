@@ -2,7 +2,9 @@ import { db, nextId } from '../db'
 import { recalcularAgenda } from '../agenda'
 import { HttpError, created, ok, type RouteDef } from '.'
 import { GRUPO_DE, PROGRESO_DE, TRANSICIONES, ordenCerrada } from '@/lib/ordenEstados'
+import type { SeedUsuario } from '../seed'
 import type {
+  Dispositivo,
   EstadoOrden,
   FotoOrden,
   MaterialUsado,
@@ -50,6 +52,56 @@ function notificarCliente(o: OrdenDetalle, titulo: string, mensaje: string) {
     leida: false,
     fecha: new Date().toISOString(),
   })
+}
+
+interface NuevaOrden {
+  cliente: SeedUsuario
+  dispositivo: Dispositivo
+  falla: string
+  prioridad?: Prioridad
+  horas?: number
+  garantiaDias?: number
+  // Si se indica, reemplaza horas × tarifa (p. ej. el precio aprobado de una cotización).
+  costoManoObra?: number
+}
+
+// Crea la orden en estado RECIBIDO, recalcula la agenda y avisa al cliente.
+// La usan POST /ordenes (técnico) y la aprobación de una cotización (cliente).
+export function crearOrdenMock(n: NuevaOrden): OrdenDetalle {
+  const ahora = new Date().toISOString()
+  const consecutivo = nextId(db.ordenes)
+  const horas = n.horas ?? 0
+  const orden: OrdenDetalle = {
+    id: consecutivo,
+    codigoSeguimiento: `RS-2026-${String(consecutivo).padStart(4, '0')}`,
+    dispositivo: n.dispositivo,
+    clienteNombre: `${n.cliente.nombres} ${n.cliente.apellidos}`,
+    estado: 'RECIBIDO',
+    grupo: GRUPO_DE.RECIBIDO,
+    prioridad: n.prioridad ?? 'NORMAL',
+    fallaReportada: n.falla.trim(),
+    horasEstimadas: horas,
+    fechaIngreso: ahora,
+    costoManoObra: n.costoManoObra ?? Math.round(horas * (db.configuracion.tarifaHora ?? 0)),
+    costoMateriales: 0,
+    total: 0,
+    saldoPendiente: 0,
+    garantiaDias: n.garantiaDias ?? db.configuracion.garantiaDiasPorDefecto,
+    progreso: PROGRESO_DE.RECIBIDO,
+    lineaTiempo: [{ estado: 'RECIBIDO', fecha: ahora, nota: 'Equipo recibido en taller' }],
+    materiales: [],
+    pagos: [],
+    fotos: [],
+  }
+  recalcularTotales(orden)
+  db.ordenes.push(orden)
+  recalcularAgenda()
+  notificarCliente(
+    orden,
+    'Recibimos tu equipo',
+    `${n.dispositivo.marca} ${n.dispositivo.modelo} quedó registrado con el código ${orden.codigoSeguimiento}.`,
+  )
+  return orden
 }
 
 function leerArchivo(file: File): Promise<string> {
@@ -132,39 +184,14 @@ export const ordenesRoutes: RouteDef[] = [
       if (!dispositivo) throw new HttpError(404, 'Dispositivo no encontrado')
       if (!data.fallaReportada?.trim()) throw new HttpError(400, 'Describe la falla reportada')
 
-      const ahora = new Date().toISOString()
-      const consecutivo = nextId(db.ordenes)
-      const horas = data.horasEstimadas ?? 0
-      const orden: OrdenDetalle = {
-        id: consecutivo,
-        codigoSeguimiento: `RS-2026-${String(consecutivo).padStart(4, '0')}`,
+      const orden = crearOrdenMock({
+        cliente,
         dispositivo,
-        clienteNombre: `${cliente.nombres} ${cliente.apellidos}`,
-        estado: 'RECIBIDO',
-        grupo: GRUPO_DE.RECIBIDO,
-        prioridad: data.prioridad ?? 'NORMAL',
-        fallaReportada: data.fallaReportada.trim(),
-        horasEstimadas: horas,
-        fechaIngreso: ahora,
-        costoManoObra: Math.round(horas * (db.configuracion.tarifaHora ?? 0)),
-        costoMateriales: 0,
-        total: 0,
-        saldoPendiente: 0,
-        garantiaDias: data.garantiaDias ?? db.configuracion.garantiaDiasPorDefecto,
-        progreso: PROGRESO_DE.RECIBIDO,
-        lineaTiempo: [{ estado: 'RECIBIDO', fecha: ahora, nota: 'Equipo recibido en taller' }],
-        materiales: [],
-        pagos: [],
-        fotos: [],
-      }
-      recalcularTotales(orden)
-      db.ordenes.push(orden)
-      recalcularAgenda()
-      notificarCliente(
-        orden,
-        'Recibimos tu equipo',
-        `${dispositivo.marca} ${dispositivo.modelo} quedó registrado con el código ${orden.codigoSeguimiento}.`,
-      )
+        falla: data.fallaReportada,
+        prioridad: data.prioridad,
+        horas: data.horasEstimadas,
+        garantiaDias: data.garantiaDias,
+      })
       return created({ ...orden, resena: null })
     },
   },
