@@ -1,4 +1,9 @@
-import type { AxiosAdapter, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
+import {
+  AxiosError,
+  type AxiosAdapter,
+  type AxiosResponse,
+  type InternalAxiosRequestConfig,
+} from 'axios'
 import { usuarioFromToken } from './db'
 import { HttpError, allRoutes, type HandlerContext, type RouteDef } from './handlers'
 import type { ApiError } from '@/types'
@@ -37,13 +42,27 @@ function buildResponse(
   status: number,
   data: unknown,
 ): AxiosResponse {
-  return {
+  const response: AxiosResponse = {
     data,
     status,
     statusText: STATUS_TEXT[status] ?? 'Unknown',
     headers: {},
     config,
   }
+  // Como hace axios con un servidor real: los 4xx y 5xx se rechazan, para que
+  // `isError`, los `onError` y el interceptor de 401 funcionen igual con los datos de prueba.
+  if (status >= 400) {
+    const message =
+      (data as ApiError | null)?.message ?? `Request failed with status code ${status}`
+    throw new AxiosError(
+      message,
+      status >= 500 ? AxiosError.ERR_BAD_RESPONSE : AxiosError.ERR_BAD_REQUEST,
+      config,
+      null,
+      response,
+    )
+  }
+  return response
 }
 
 function parseQuery(config: InternalAxiosRequestConfig): Record<string, string> {

@@ -1,12 +1,17 @@
 import type { ApiError, Rol } from '@/types'
 import type { SeedUsuario } from '../seed'
 import { authRoutes } from './auth'
+import { calendarioRoutes } from './calendario'
+import { clientesRoutes } from './clientes'
 import { archivosRoutes } from './archivos'
 import { dispositivosRoutes } from './dispositivos'
+import { estadisticasRoutes } from './estadisticas'
+import { materialesRoutes } from './materiales'
 import { noticiasRoutes } from './noticias'
 import { notificacionesRoutes } from './notificaciones'
 import { ordenesRoutes } from './ordenes'
 import { seguimientoRoutes } from './seguimiento'
+import { tallerRoutes } from './taller'
 
 export interface HandlerContext {
   method: string
@@ -57,11 +62,16 @@ export function noContent(): HandlerResult {
 export const allRoutes: RouteDef[] = [
   ...archivosRoutes,
   ...authRoutes,
+  ...calendarioRoutes,
+  ...clientesRoutes,
   ...dispositivosRoutes,
+  ...estadisticasRoutes,
+  ...materialesRoutes,
   ...noticiasRoutes,
   ...notificacionesRoutes,
   ...ordenesRoutes,
   ...seguimientoRoutes,
+  ...tallerRoutes,
 ]
 
 export type { ApiError }

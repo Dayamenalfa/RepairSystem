@@ -14,3 +14,63 @@ export const resenaSchema = z.object({
   comentario: z.string().max(500, 'Máximo 500 caracteres').optional().or(z.literal('')),
 })
 export type ResenaFormValues = z.infer<typeof resenaSchema>
+
+// ─── Técnico (H6) ─────────────────────────────────────────────────
+// Los números se escriben en cajas de texto y se convierten al enviar.
+const numeroTexto = (opts: { min?: number; max?: number; entero?: boolean; requerido?: boolean }) =>
+  z.string().refine(
+    (v) => {
+      if (v.trim() === '') return !opts.requerido
+      const n = Number(v)
+      if (Number.isNaN(n)) return false
+      if (opts.entero && !Number.isInteger(n)) return false
+      if (opts.min !== undefined && n < opts.min) return false
+      if (opts.max !== undefined && n > opts.max) return false
+      return true
+    },
+    { message: 'Ingresa un número válido' },
+  )
+
+export const recepcionSchema = z.object({
+  clienteId: z.string().min(1, 'Selecciona un cliente'),
+  dispositivoId: z.string().min(1, 'Selecciona el dispositivo'),
+  fallaReportada: z
+    .string()
+    .trim()
+    .min(5, 'Describe la falla (mínimo 5 caracteres)')
+    .max(500, 'Máximo 500 caracteres'),
+  prioridad: z.enum(['BAJA', 'NORMAL', 'ALTA', 'URGENTE']),
+  horasEstimadas: numeroTexto({ min: 0, max: 500 }),
+})
+export type RecepcionFormValues = z.infer<typeof recepcionSchema>
+
+export const cambiarEstadoSchema = z.object({
+  diagnostico: z.string().max(500, 'Máximo 500 caracteres'),
+  nota: z.string().max(300, 'Máximo 300 caracteres'),
+})
+export type CambiarEstadoFormValues = z.infer<typeof cambiarEstadoSchema>
+
+export const costosSchema = z.object({
+  horasEstimadas: numeroTexto({ min: 0, max: 500, requerido: true }),
+  costoManoObra: numeroTexto({ min: 0, requerido: true }),
+})
+export type CostosFormValues = z.infer<typeof costosSchema>
+
+export const materialUsadoSchema = z.object({
+  materialId: z.string().min(1, 'Selecciona un material'),
+  cantidad: numeroTexto({ min: 1, entero: true, requerido: true }),
+})
+export type MaterialUsadoFormValues = z.infer<typeof materialUsadoSchema>
+
+export const pagoSchema = z.object({
+  monto: numeroTexto({ min: 1, requerido: true }),
+  metodo: z.enum(['EFECTIVO', 'TRANSFERENCIA']),
+  notas: z.string().max(200, 'Máximo 200 caracteres'),
+})
+export type PagoFormValues = z.infer<typeof pagoSchema>
+
+export const fotoSchema = z.object({
+  momento: z.enum(['RECEPCION', 'PROCESO', 'ENTREGA']),
+  descripcion: z.string().max(200, 'Máximo 200 caracteres'),
+})
+export type FotoFormValues = z.infer<typeof fotoSchema>

@@ -6,11 +6,13 @@ import { useOrdenDetalle } from '@/hooks/useOrdenes'
 import { formatCOP, formatFecha } from '@/lib/formatters'
 import { urlArchivo } from '@/lib/urlArchivo'
 import { ResenaModal } from '@/components/cliente/ResenaModal'
+import { RespuestaOrdenModal } from '@/components/cliente/RespuestaOrdenModal'
 
 export function ClienteReparacionDetallePage() {
   const { id } = useParams()
   const { data: orden, isPending, isError } = useOrdenDetalle(Number(id))
   const [modalResenaOpen, setModalResenaOpen] = useState(false)
+  const [respuesta, setRespuesta] = useState<'APROBAR' | 'RECHAZAR' | null>(null)
 
   if (isPending) return <Skeleton className="h-96 w-full" />
   if (isError || !orden)
@@ -43,8 +45,16 @@ export function ClienteReparacionDetallePage() {
         <Card className="p-4 bg-status-warning-bg border-status-warning text-status-warning">
           <p className="font-bold mb-1">El taller está esperando tu confirmación.</p>
           <p className="text-sm">
-            Por favor, escríbenos por el chat para aprobar o rechazar el costo extra.
+            Revisa el costo y apruébalo o recházalo aquí, o escríbenos por el chat si tienes dudas.
           </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => setRespuesta('APROBAR')}>
+              Aprobar costo
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => setRespuesta('RECHAZAR')}>
+              Rechazar
+            </Button>
+          </div>
         </Card>
       )}
 
@@ -165,6 +175,11 @@ export function ClienteReparacionDetallePage() {
         </section>
       )}
 
+      <RespuestaOrdenModal
+        ordenId={orden.id}
+        accion={respuesta}
+        onClose={() => setRespuesta(null)}
+      />
       <ResenaModal
         isOpen={modalResenaOpen}
         onClose={() => setModalResenaOpen(false)}
