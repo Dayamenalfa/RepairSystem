@@ -1,6 +1,6 @@
 import { db } from '../db'
 import { HttpError, noContent, ok, type RouteDef } from '.'
-import type { Page, Notificacion } from '@/types'
+import type { Page, Notificacion, PreferenciaNotificacion } from '@/types'
 import type { NotificacionSeed } from '../seed'
 
 // Convierte la notificación del seed (que tiene usuarioId) a la respuesta del contrato
@@ -14,6 +14,18 @@ function toPublicNotificacion(n: NotificacionSeed): Notificacion {
     leida: n.leida,
     fecha: n.fecha,
   }
+}
+
+// Preferencias de canales por usuario (se pierden al recargar, como el resto de los datos de prueba).
+const preferencias = new Map<number, PreferenciaNotificacion[]>()
+function preferenciasDe(userId: number): PreferenciaNotificacion[] {
+  return (
+    preferencias.get(userId) ?? [
+      { canal: 'APP', activo: true },
+      { canal: 'CORREO', activo: false },
+      { canal: 'TELEGRAM', activo: false },
+    ]
+  )
 }
 
 export const notificacionesRoutes: RouteDef[] = [
@@ -72,6 +84,27 @@ export const notificacionesRoutes: RouteDef[] = [
         if (n.usuarioId === ctx.user!.id) n.leida = true
       })
       return noContent()
+    },
+  },
+  {
+    method: 'GET',
+    path: '/notificaciones/preferencias',
+    roles: ['CLIENTE', 'TECNICO', 'ADMIN'],
+    handler: (ctx) => ok(preferenciasDe(ctx.user!.id)),
+  },
+  {
+    method: 'PUT',
+    path: '/notificaciones/preferencias',
+    roles: ['CLIENTE', 'TECNICO', 'ADMIN'],
+    handler: (ctx) => {
+      const data = (
+        typeof ctx.data === 'string' ? JSON.parse(ctx.data) : ctx.data
+      ) as PreferenciaNotificacion[]
+      const canales = ['APP', 'CORREO', 'TELEGRAM']
+      if (!Array.isArray(data) || data.some((p) => !canales.includes(p.canal)))
+        throw new HttpError(400, 'Los canales válidos son APP, CORREO y TELEGRAM')
+      preferencias.set(ctx.user!.id, data)
+      return ok(data)
     },
   },
 ]
