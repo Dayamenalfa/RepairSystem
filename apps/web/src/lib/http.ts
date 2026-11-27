@@ -4,8 +4,10 @@ import { mockAdapter } from '@/mocks/mockAdapter'
 export const TOKEN_STORAGE_KEY = 'repairsystem.token'
 export const UNAUTHORIZED_EVENT = 'auth:unauthorized'
 
+// VITE_API_URL es SOLO el origen (sin "/api" y sin barra final).
+// En dev va vacío: el proxy de Vite reenvía /api → http://localhost:8080.
 export const http = axios.create({
-  baseURL: '/api',
+  baseURL: `${import.meta.env.VITE_API_URL ?? ''}/api`,
 })
 
 if (import.meta.env.VITE_USE_MOCKS !== 'false') {
