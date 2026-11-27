@@ -35,6 +35,7 @@ Regla de dependencia: `presentation → service → repository → domain`. Un c
 | `V4` | historial de estados de las órdenes (línea de tiempo) |
 | `V5` | intentos fallidos del código de recuperación de contraseña |
 | `V6` | tabla `archivo_almacenado` (fotos y certificados en producción) |
+| `V7` | tipo de noticia (`noticia.tipo`) y tabla `noticia_vista` (noticias que cada usuario ya vio) |
 
 ## 3. Autenticación y roles
 

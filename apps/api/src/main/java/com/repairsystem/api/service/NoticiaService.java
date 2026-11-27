@@ -11,7 +11,9 @@ import com.repairsystem.api.repository.NoticiaRepository;
 import com.repairsystem.api.repository.TecnicoRepository;
 import com.repairsystem.api.security.AuthenticatedUser;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,11 +40,31 @@ public class NoticiaService {
     public List<NoticiaResponse> listar(AuthenticatedUser usuario) {
         Instant ahora = Instant.now();
         boolean esCliente = usuario.rol() == Rol.CLIENTE;
+        Set<Long> vistas = esCliente ? new HashSet<>(noticias.idsVistosPor(usuario.id())) : Set.of();
         return noticias.findByActivaTrueOrderByPublicadaDesdeDescIdDesc().stream()
                 .filter(n -> !esCliente || n.estaVigente(ahora))
                 .limit(esCliente ? MAXIMO_CLIENTE : MAXIMO_TECNICO)
-                .map(n -> NoticiaResponse.de(n, ahora))
+                .map(n -> NoticiaResponse.de(n, ahora, esCliente && !vistas.contains(n.getId())))
                 .toList();
+    }
+
+    /** El cliente marca una noticia como vista: deja de salir como «nueva». Repetirlo no hace nada. */
+    @Transactional
+    public void marcarVista(AuthenticatedUser usuario, Long id) {
+        Noticia n = noticias.findById(id)
+                .filter(x -> x.estaVigente(Instant.now()))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Noticia no encontrada"));
+        noticias.marcarVista(usuario.id(), n.getId());
+    }
+
+    /** El cliente marca como vistas todas las noticias vigentes que le salen hoy. */
+    @Transactional
+    public void marcarTodasVistas(AuthenticatedUser usuario) {
+        Instant ahora = Instant.now();
+        noticias.findByActivaTrueOrderByPublicadaDesdeDescIdDesc().stream()
+                .filter(n -> n.estaVigente(ahora))
+                .limit(MAXIMO_CLIENTE)
+                .forEach(n -> noticias.marcarVista(usuario.id(), n.getId()));
     }
 
     @Transactional
@@ -59,7 +81,7 @@ public class NoticiaService {
         n = noticias.save(n);
         notificador.aClientes(TipoNotificacion.NOTICIA, "Novedad del taller: " + n.getTitulo(),
                 n.getTexto(), "/cliente/inicio");
-        return NoticiaResponse.de(n, ahora);
+        return NoticiaResponse.de(n, ahora, false);
     }
 
     @Transactional
@@ -68,7 +90,7 @@ public class NoticiaService {
         validarVigencia(r, ahora);
         Noticia n = activa(id);
         aplicar(n, r);
-        return NoticiaResponse.de(n, ahora);
+        return NoticiaResponse.de(n, ahora, false);
     }
 
     /** Borrar solo la desactiva: deja de verse, pero queda en la base de datos. */
@@ -92,6 +114,9 @@ public class NoticiaService {
     private static void aplicar(Noticia n, NoticiaRequest r) {
         n.setTitulo(r.titulo().trim());
         n.setTexto(r.texto().trim());
+        if (r.tipo() != null) {
+            n.setTipo(r.tipo());
+        }
         n.setEnlace(vacioANulo(r.enlace()));
         n.setImagenUrl(vacioANulo(r.imagenUrl()));
         n.setVigenteHasta(r.vigenteHasta());

@@ -22,6 +22,10 @@ public class Noticia {
     @Column(nullable = false, length = 1000)
     private String texto;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private TipoNoticia tipo = TipoNoticia.NOVEDAD;
+
     @Column(length = 500)
     private String enlace;
 
@@ -61,6 +65,9 @@ public class Noticia {
 
     public String getTexto() { return texto; }
     public void setTexto(String texto) { this.texto = texto; }
+
+    public TipoNoticia getTipo() { return tipo; }
+    public void setTipo(TipoNoticia tipo) { this.tipo = tipo; }
 
     public String getEnlace() { return enlace; }
     public void setEnlace(String enlace) { this.enlace = enlace; }

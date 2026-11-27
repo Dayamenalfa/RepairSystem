@@ -224,11 +224,13 @@ export interface Finanzas {
   totalIngresos: number; totalGastos: number; balance: number
 }
 
+export type TipoNoticia = 'PROMOCION' | 'NOVEDAD' | 'AVISO' | 'CONSEJO'
 export interface Noticia {
-  id: number; titulo: string; texto: string; enlace?: string; imagenUrl?: string
+  id: number; titulo: string; texto: string; tipo: TipoNoticia; enlace?: string; imagenUrl?: string
   publicadaDesde: string; vigenteHasta?: string; vigente: boolean   // el cliente solo recibe las vigentes
+  nueva: boolean   // cliente: aún no la ha visto. Técnico: siempre false
 }
-export interface NoticiaRequest { titulo: string; texto: string; enlace?: string; imagenUrl?: string; vigenteHasta?: string }
+export interface NoticiaRequest { titulo: string; texto: string; tipo?: TipoNoticia; enlace?: string; imagenUrl?: string; vigenteHasta?: string }
 export interface EnlaceTienda { id: number; marca: string; modelo?: string; categoria: CategoriaTienda; nombre: string; url: string; tienda: string }
 export interface EnlaceTiendaRequest { marca: string; modelo?: string; categoria: CategoriaTienda; nombre: string; url: string; tienda: string }
 export interface MarcaTienda { marca: string; cantidad: number }
@@ -284,7 +286,7 @@ export interface TecnicoPendiente { id: number; nombres: string; apellidos: stri
 - `PATCH /api/ordenes/{id}/respuesta` (cliente, opcional en la pantalla): solo con la orden en `ESPERANDO_APROBACION`; `APROBAR` → `EN_REPARACION`, `RECHAZAR` → `CANCELADO`. `PATCH /api/ordenes/{id}/costos` (técnico): ajusta `horasEstimadas` y/o `costoManoObra`; responde el detalle.
 
 **Noticias, tienda y notificaciones (resumen para los mocks; detalle en `contrato-api.md`):**
-- `GET /api/noticias` devuelve un **arreglo** (no página): al cliente solo las vigentes (`vigente: true`), al técnico todas las no borradas. `POST` (`201`), `PUT` y `DELETE` (`204`) son del técnico. `enlace` e `imagenUrl` deben empezar por `http://` o `https://`; `vigenteHasta` debe ser futura.
+- `GET /api/noticias` devuelve un **arreglo** (no página): al cliente solo las vigentes (`vigente: true`), al técnico todas las no borradas. `POST` (`201`), `PUT` y `DELETE` (`204`) son del técnico. `enlace` e `imagenUrl` deben empezar por `http://` o `https://`; `vigenteHasta` debe ser futura. El técnico elige un `tipo` (`PROMOCION`, `NOVEDAD`, `AVISO` o `CONSEJO`; sin él, `NOVEDAD`). `PATCH /api/noticias/{id}/vista` y `PATCH /api/noticias/vistas` (cliente, `204`) marcan noticias como vistas; `nueva` pasa a `false`. **Imágenes:** no se suben; se toman de `public/img/noticias/<tipo en minúscula>/<n>.jpg` con `n = 1 + (id % cantidad de fotos de ese tipo)`, salvo que la noticia traiga `imagenUrl`.
 - `GET /api/tienda/marcas` devuelve `MarcaTienda[]` y `GET /api/tienda/enlaces?marca&modelo&categoria&q` devuelve `EnlaceTienda[]` (arreglos). Con `modelo` salen los de ese modelo y los generales de la marca. `POST/PUT/DELETE /api/tienda/enlaces` son del técnico. Los filtros no distinguen mayúsculas.
 - `GET /api/notificaciones?soloNoLeidas&page&size` devuelve una **página** de `Notificacion`. El contador de la campana es `GET /api/notificaciones?soloNoLeidas=true&size=1` → `totalElements`. `PATCH /api/notificaciones/{id}/leida` devuelve la notificación; `PATCH /api/notificaciones/leidas` responde `204`.
 - `GET /api/notificaciones/preferencias` devuelve siempre 3 filas (`APP`, `CORREO`, `TELEGRAM`; solo `APP` activa por defecto). `PUT` recibe un arreglo con los canales que cambian y devuelve las 3 filas; activar `TELEGRAM` exige `telegramChatId` numérico. Hoy solo `APP` se entrega de verdad.
@@ -306,7 +308,6 @@ export interface TecnicoPendiente { id: number; nombres: string; apellidos: stri
 
 `src/lib/http.ts` crea la instancia de Axios y, **si `import.meta.env.VITE_USE_MOCKS !== 'false'`**, le asigna el adaptador `mockAdapter` de `src/mocks/mockAdapter.ts`. Ese adaptador:
 - Resuelve `método + ruta` contra manejadores en `src/mocks/handlers/` (uno por módulo) y una base en memoria `src/mocks/db.ts`.
-- Si la API responde `429` (demasiados intentos en login o seguimiento), muestra el `message` del error y no reintentes solo.
 - Respeta el contrato: rutas, paginación (`Page<T>`), códigos HTTP, formato `ApiError`, roles (lee el token falso para saber quién llama: `mock-token-cliente`, `mock-token-tecnico`, `mock-token-admin`).
 - Simula latencia de 300–600 ms.
 - Usuarios de prueba: `cliente@demo.com`, `tecnico@demo.com`, `admin@demo.com`, contraseña `Demo1234`.
@@ -328,7 +329,7 @@ Toda lista maneja **carga** (skeleton), **vacío** (`EmptyState`) y **error**. T
 - `/privacidad`: política de tratamiento de datos (texto de ejemplo).
 
 **Cliente**
-- `/cliente/inicio`: saludo, tarjetas de noticias/promociones del técnico (`GET /api/noticias`; enlace e imagen opcionales), resumen de reparaciones en proceso y accesos rápidos.
+- `/cliente/inicio`: saludo, tarjetas de noticias/promociones del técnico (`GET /api/noticias`; cada una con su imagen según el `tipo`; las que tienen `nueva: true` se resaltan con borde de acento y la etiqueta «Nueva» hasta que el cliente las abre; botón «Marcar todas como vistas»), resumen de reparaciones en proceso y accesos rápidos.
 - `/cliente/reparaciones`: `Tabs` En proceso / Terminadas; tarjeta o fila con dispositivo, estado (`OrderStatusBadge`), progreso y fecha estimada.
 - `/cliente/reparaciones/:id`: `Timeline`, datos del dispositivo, costos, abonos y saldo, fotos, garantía; botón "Dejar reseña" (`Rating` + comentario) **solo si `ENTREGADO` y sin reseña**; si la orden está `ESPERANDO_APROBACION` mostrar un aviso ("El taller espera tu confirmación; escríbenos por el chat"). La cotización se aprueba o rechaza en `/cliente/cotizar`. **Opcional:** con la orden en `ESPERANDO_APROBACION` se pueden mostrar los botones "Aprobar" / "Rechazar" (con motivo opcional) que llaman a `PATCH /api/ordenes/{id}/respuesta`; el aviso del chat se mantiene.
 - `/cliente/dispositivos`: lista, crear, editar y desactivar (modal).
@@ -344,7 +345,7 @@ Toda lista maneja **carga** (skeleton), **vacío** (`EmptyState`) y **error**. T
 - `/taller/reparaciones/:id`: cambio de estado (solo transiciones válidas), prioridad, diagnóstico, **materiales usados** (agregar y ver costo), fotos, abonos, `Timeline`.
 - `/taller/calendario`: vista de semana (y mes) construida con CSS Grid con los `EventoCalendario` (cada trabajo de `inicio` a `fin`, un trabajo largo cruza varios días), `PriorityBadge`; clic abre la orden. Pide los datos con `desde` y `hasta` de la semana o mes visible.
 - `/taller/chat`: lista de clientes (con no leídos) + conversación seleccionada; botón "Avisar por WhatsApp" (`wa.me`).
-- `/taller/noticias`: crear, editar y eliminar noticias/promociones (título, texto, enlace, imagen, vigencia). Muestra todas, con una etiqueta "Vencida" cuando `vigente` es `false`; no se puede poner una vigencia en el pasado.
+- `/taller/noticias`: crear, editar y eliminar noticias/promociones (título, texto, tipo, enlace opcional, vigencia). El técnico elige el **tipo** con un selector y la imagen sale sola de la carpeta de ese tipo; no hay subida de imágenes. Muestra todas, con una etiqueta "Vencida" cuando `vigente` es `false`; no se puede poner una vigencia en el pasado.
 - `/taller/materiales`: inventario (stock, mínimo, `StockBadge`), registrar compra (cantidad y costo), alertas destacadas arriba.
 - `/taller/servicios` y `/taller/configuracion`: catálogo de servicios (horas y materiales); tarifa por hora, margen %, horas por día, horario, contacto de la mensajería.
 - `/taller/domicilios`: solicitudes (filtro por estado) con las acciones válidas según el tipo: Confirmar → Marcar recogida (o entregada). El técnico no cancela.
@@ -356,7 +357,7 @@ Toda lista maneja **carga** (skeleton), **vacío** (`EmptyState`) y **error**. T
 
 ## 8. Navegación
 
-Menú lateral (`AppShell`) distinto por rol, con cabecera (nombre, campana de notificaciones con contador, cerrar sesión). Móvil: menú colapsable. `RequireRole` protege cada área. Tras iniciar sesión: `CLIENTE` → `/cliente/inicio`, `TECNICO` → `/taller/inicio`, `ADMIN` → `/admin/tecnicos`. El token se guarda en `localStorage` y se envía en `Authorization: Bearer`; un `401` cierra la sesión.
+Menú lateral (`AppShell`) distinto por rol, con cabecera (nombre, campana de notificaciones con contador, cerrar sesión). Móvil: menú colapsable. `RequireRole` protege cada área. Tras iniciar sesión: `CLIENTE` → `/cliente/inicio`, `TECNICO` → `/taller/inicio`, `ADMIN` → `/admin/tecnicos`. El token se guarda en `localStorage` y se envía en `Authorization: Bearer`; un `401` cierra la sesión. Si la API responde `429` (demasiados intentos en login o seguimiento), se muestra el `message` del error y no se reintenta sola.
 
 ## 9. Hitos y puntos de revisión
 
@@ -406,3 +407,14 @@ La IA **no continúa** hasta que el usuario escriba "REVISADO" (con las correcci
 - Se respeta el contrato de la API y los tipos de la sección 5.
 - La pantalla se ve bien en 375px y en 1280px.
 - El commit sigue el formato convencional.
+
+## 12. Lecciones de las revisiones (aplicar en todas las pantallas nuevas)
+
+Salieron de la REVISIÓN 2 (H3) y deben repetirse en cada hito, sin que Claude tenga que volver a pedirlas:
+
+- **Autocompletado:** cada campo lleva su atributo `autoComplete` correcto (`email`, `current-password`, `new-password`, `given-name`, `family-name`, `tel`, `street-address`, `one-time-code` para el código de 6 dígitos…).
+- **Móvil (375 px):** nada de `whitespace-nowrap` ni anchos fijos que desborden; los textos largos hacen salto de línea y las tablas se convierten en tarjetas o tienen desplazamiento horizontal controlado.
+- **Placeholders:** deben ser texto de ayuda («Tu contraseña», «nombre@correo.com»), nunca puntos (`••••`) que parezcan algo ya escrito.
+- **Enlaces a `/privacidad`:** abren sin hacer perder lo que la persona ya escribió en el formulario.
+- **Mensajes de error:** se muestran en español y tal como llegan en `message` y `details` del `ApiError`.
+- **Fotos:** el `url` de cada foto es relativo a la API; se usa como `${import.meta.env.VITE_API_URL ?? ''}${foto.url}`.
