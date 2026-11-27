@@ -24,7 +24,7 @@ class ModuloComunicacionDtosValidationTest {
     }
 
     private static NoticiaRequest noticia(String titulo, String texto, String enlace, String imagen) {
-        return new NoticiaRequest(titulo, texto, enlace, imagen, null);
+        return new NoticiaRequest(titulo, texto, null, enlace, imagen, null);
     }
 
     @Test

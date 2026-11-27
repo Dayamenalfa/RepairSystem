@@ -8,11 +8,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.repairsystem.api.domain.Noticia;
 import com.repairsystem.api.domain.Rol;
 import com.repairsystem.api.domain.Tecnico;
+import com.repairsystem.api.domain.TipoNoticia;
 import com.repairsystem.api.domain.TipoNotificacion;
 import com.repairsystem.api.presentation.dto.NoticiaDtos.NoticiaRequest;
 import com.repairsystem.api.presentation.error.ApiException;
@@ -42,6 +45,7 @@ class NoticiaServiceTest {
         Tecnico t = new Tecnico();
         t.setId(1L);
         when(tecnicos.findByUsuarioId(20L)).thenReturn(Optional.of(t));
+        when(noticias.idsVistosPor(any())).thenReturn(List.of());
         when(noticias.save(any(Noticia.class))).thenAnswer(i -> {
             Noticia n = i.getArgument(0);
             if (n.getId() == null) {
@@ -53,8 +57,12 @@ class NoticiaServiceTest {
     }
 
     private static NoticiaRequest pedido(Instant vigenteHasta) {
-        return new NoticiaRequest("  Revisión gratis  ", " Esta semana revisamos tu consola. ", "  ", "https://img.test/a.png",
-                vigenteHasta);
+        return pedido(null, vigenteHasta);
+    }
+
+    private static NoticiaRequest pedido(TipoNoticia tipo, Instant vigenteHasta) {
+        return new NoticiaRequest("  Revisión gratis  ", " Esta semana revisamos tu consola. ", tipo, "  ",
+                "https://img.test/a.png", vigenteHasta);
     }
 
     private static Noticia noticia(long id, Instant desde, Instant hasta) {
@@ -183,5 +191,96 @@ class NoticiaServiceTest {
         assertFalse(n.isActiva());
         assertEquals(HttpStatus.NOT_FOUND, estadoDe(() -> servicio.eliminar(7L)));
         assertEquals(HttpStatus.NOT_FOUND, estadoDe(() -> servicio.eliminar(404L)));
+    }
+
+    // ---- tipo de noticia ----
+
+    @Test
+    void unaNoticiaNuevaSinTipoEsNovedadYConTipoLoConserva() {
+        assertEquals(TipoNoticia.NOVEDAD, servicio.crear(tecnicoUsuario, pedido(null)).tipo());
+        assertEquals(TipoNoticia.PROMOCION, servicio.crear(tecnicoUsuario, pedido(TipoNoticia.PROMOCION, null)).tipo());
+    }
+
+    @Test
+    void alEditarSinTipoSeConservaElQueTeniaYConTipoSeCambia() {
+        Noticia n = noticia(7, Instant.now().minus(1, ChronoUnit.DAYS), null);
+        n.setTipo(TipoNoticia.CONSEJO);
+        when(noticias.findById(7L)).thenReturn(Optional.of(n));
+
+        assertEquals(TipoNoticia.CONSEJO, servicio.actualizar(7L, pedido(null)).tipo());
+        assertEquals(TipoNoticia.AVISO, servicio.actualizar(7L, pedido(TipoNoticia.AVISO, null)).tipo());
+        assertEquals(TipoNoticia.AVISO, n.getTipo());
+    }
+
+    // ---- noticias nuevas (sin ver) ----
+
+    @Test
+    void alClienteLeSalenComoNuevasSoloLasQueNoHaVisto() {
+        Instant ahora = Instant.now();
+        Noticia vista = noticia(1, ahora.minus(3, ChronoUnit.DAYS), null);
+        Noticia sinVer = noticia(2, ahora.minus(1, ChronoUnit.DAYS), null);
+        when(noticias.findByActivaTrueOrderByPublicadaDesdeDescIdDesc()).thenReturn(List.of(sinVer, vista));
+        when(noticias.idsVistosPor(10L)).thenReturn(List.of(1L));
+
+        var r = servicio.listar(clienteUsuario);
+
+        assertEquals(List.of(2L, 1L), r.stream().map(n -> n.id()).toList());
+        assertEquals(List.of(true, false), r.stream().map(n -> n.nueva()).toList());
+    }
+
+    @Test
+    void alTecnicoNingunaNoticiaLeSaleComoNuevaNiSeConsultanLasVistas() {
+        Noticia n = noticia(2, Instant.now().minus(1, ChronoUnit.DAYS), null);
+        when(noticias.findByActivaTrueOrderByPublicadaDesdeDescIdDesc()).thenReturn(List.of(n));
+
+        assertFalse(servicio.listar(tecnicoUsuario).get(0).nueva());
+        verify(noticias, never()).idsVistosPor(any());
+    }
+
+    @Test
+    void laRespuestaAlPublicarOEditarNoMarcaLaNoticiaComoNueva() {
+        assertFalse(servicio.crear(tecnicoUsuario, pedido(null)).nueva());
+    }
+
+    @Test
+    void marcarVistaGuardaLaNoticiaVigenteParaEseCliente() {
+        Noticia n = noticia(5, Instant.now().minus(1, ChronoUnit.DAYS), null);
+        when(noticias.findById(5L)).thenReturn(Optional.of(n));
+
+        servicio.marcarVista(clienteUsuario, 5L);
+
+        verify(noticias).marcarVista(10L, 5L);
+    }
+
+    @Test
+    void noSePuedeMarcarVistaUnaNoticiaInexistenteBorradaOVencida() {
+        Noticia borrada = noticia(6, Instant.now().minus(2, ChronoUnit.DAYS), null);
+        borrada.setActiva(false);
+        Noticia vencida = noticia(7, Instant.now().minus(5, ChronoUnit.DAYS), Instant.now().minus(1, ChronoUnit.DAYS));
+        when(noticias.findById(6L)).thenReturn(Optional.of(borrada));
+        when(noticias.findById(7L)).thenReturn(Optional.of(vencida));
+
+        assertEquals(HttpStatus.NOT_FOUND, estadoDe(() -> servicio.marcarVista(clienteUsuario, 404L)));
+        assertEquals(HttpStatus.NOT_FOUND, estadoDe(() -> servicio.marcarVista(clienteUsuario, 6L)));
+        assertEquals(HttpStatus.NOT_FOUND, estadoDe(() -> servicio.marcarVista(clienteUsuario, 7L)));
+        verify(noticias, never()).marcarVista(any(), any());
+    }
+
+    @Test
+    void marcarTodasVistasSoloMarcaLasVigentes() {
+        Instant ahora = Instant.now();
+        Noticia vigente1 = noticia(1, ahora.minus(1, ChronoUnit.DAYS), null);
+        Noticia vigente2 = noticia(2, ahora.minus(2, ChronoUnit.DAYS), ahora.plus(1, ChronoUnit.DAYS));
+        Noticia vencida = noticia(3, ahora.minus(9, ChronoUnit.DAYS), ahora.minus(1, ChronoUnit.DAYS));
+        Noticia programada = noticia(4, ahora.plus(2, ChronoUnit.DAYS), null);
+        when(noticias.findByActivaTrueOrderByPublicadaDesdeDescIdDesc())
+                .thenReturn(List.of(programada, vigente1, vigente2, vencida));
+
+        servicio.marcarTodasVistas(clienteUsuario);
+
+        verify(noticias).marcarVista(10L, 1L);
+        verify(noticias).marcarVista(10L, 2L);
+        verify(noticias, never()).marcarVista(10L, 3L);
+        verify(noticias, never()).marcarVista(10L, 4L);
     }
 }

@@ -25,6 +25,7 @@ import com.repairsystem.api.domain.Rol;
 import com.repairsystem.api.domain.ServicioCatalogo;
 import com.repairsystem.api.domain.SolicitudDomicilio;
 import com.repairsystem.api.domain.Tecnico;
+import com.repairsystem.api.domain.TipoNoticia;
 import com.repairsystem.api.domain.TipoDispositivo;
 import com.repairsystem.api.domain.TipoDomicilio;
 import com.repairsystem.api.domain.TipoNotificacion;
@@ -217,11 +218,15 @@ public class DataSeeder implements ApplicationRunner {
     /** Noticias, enlaces de la tienda y avisos de ejemplo para probar la portada, la tienda y la campana. */
     private void sembrarComunicacion(Cliente cliente, Tecnico tecnico) {
         if (noticias.count() == 0) {
-            noticia(tecnico, "Revisión gratis de tu consola",
+            noticia(tecnico, TipoNoticia.PROMOCION, "Revisión gratis de tu consola",
                     "Este mes revisamos tu consola sin costo de diagnóstico. Escríbenos por el chat para agendar.",
                     Instant.now().plus(30, ChronoUnit.DAYS));
-            noticia(tecnico, "Atendemos los sábados",
+            noticia(tecnico, TipoNoticia.AVISO, "Atendemos los sábados",
                     "Desde ahora recibimos equipos los sábados de 8:00 a. m. a 1:00 p. m.", null);
+            noticia(tecnico, TipoNoticia.CONSEJO, "Cuida la batería de tu celular",
+                    "Evita cargarlo toda la noche y usa el cargador original: la batería te durará mucho más.", null);
+            noticia(tecnico, TipoNoticia.NOVEDAD, "Ahora reparamos portátiles",
+                    "Ya recibimos portátiles de todas las marcas: limpieza, cambio de pantalla y mejoras de memoria.", null);
             log.info("Noticias de ejemplo creadas");
         }
         if (enlacesTienda.count() == 0) {
@@ -284,9 +289,10 @@ public class DataSeeder implements ApplicationRunner {
         return mensajes.save(m);
     }
 
-    private void noticia(Tecnico tecnico, String titulo, String texto, Instant vigenteHasta) {
+    private void noticia(Tecnico tecnico, TipoNoticia tipo, String titulo, String texto, Instant vigenteHasta) {
         Noticia n = new Noticia();
         n.setTecnico(tecnico);
+        n.setTipo(tipo);
         n.setTitulo(titulo);
         n.setTexto(texto);
         n.setVigenteHasta(vigenteHasta);

@@ -314,11 +314,16 @@ Flujo típico de un costo extra: el técnico diagnostica, ajusta `costoManoObra`
 
 | Petición | Cuerpo / respuesta |
 |----------|--------------------|
-| `GET /api/noticias` (cliente, técnico) | Arreglo de `Noticia` = `{ id, titulo, texto, enlace, imagenUrl, publicadaDesde, vigenteHasta, vigente }`, de la más reciente a la más antigua. **Cliente:** solo las vigentes, máximo 50. **Técnico:** todas las que no ha borrado (también las vencidas), máximo 100; `vigente` indica si hoy las ve el cliente |
-| `POST /api/noticias` (técnico) | `{ titulo (3-150), texto (máx. 1000), enlace?, imagenUrl?, vigenteHasta? }` → `201` `Noticia` |
+| `GET /api/noticias` (cliente, técnico) | Arreglo de `Noticia` = `{ id, titulo, texto, tipo, enlace, imagenUrl, publicadaDesde, vigenteHasta, vigente, nueva }`, de la más reciente a la más antigua. **Cliente:** solo las vigentes, máximo 50. **Técnico:** todas las que no ha borrado (también las vencidas), máximo 100; `vigente` indica si hoy las ve el cliente |
+| `POST /api/noticias` (técnico) | `{ titulo (3-150), texto (máx. 1000), tipo?, enlace?, imagenUrl?, vigenteHasta? }` → `201` `Noticia` |
 | `PUT /api/noticias/{id}` (técnico) | Mismo cuerpo → `Noticia`. Conserva la fecha de publicación. `404` si no existe o ya fue borrada |
 | `DELETE /api/noticias/{id}` (técnico) | `204`. Solo la desactiva (deja de verse) |
+| `PATCH /api/noticias/{id}/vista` (cliente) | `204`. Marca esa noticia como vista por este cliente. Repetirlo no hace nada. `404` si no existe, está borrada o ya no está vigente |
+| `PATCH /api/noticias/vistas` (cliente) | `204`. Marca como vistas todas las noticias vigentes que le salen hoy |
 
+- `tipo` es `PROMOCION`, `NOVEDAD`, `AVISO` o `CONSEJO`. Al crear sin él queda `NOVEDAD`; al editar sin él se conserva el que tenía. Un valor que no sea de esa lista responde `400`.
+- **Imagen:** la API no guarda imágenes de noticias. El frontend toma la foto de una carpeta propia según el `tipo`: `/img/noticias/<tipo en minúscula>/<n>.jpg` (por ejemplo `/img/noticias/promocion/2.jpg`), con `n = 1 + (id % cantidadDeFotosDeEseTipo)`, de modo que la elección parece al azar pero no cambia entre visitas. Si la noticia trae `imagenUrl` (enlace `http://` o `https://`), se usa esa en lugar de la de la carpeta.
+- **`nueva`:** para el **cliente** es `true` mientras no haya visto esa noticia (ni la haya marcado con `PATCH .../vista` o `PATCH .../vistas`); para el técnico siempre es `false`. El frontend resalta las nuevas y debe marcarlas como vistas cuando el cliente las abre (o con «Marcar todas como vistas»).
 - `enlace` e `imagenUrl` son opcionales y, si vienen, deben empezar por `http://` o `https://` (`400` si no). Un texto vacío se trata como "sin enlace".
 - `vigenteHasta` debe ser una fecha futura (`400` si no). Sin ella, la noticia no vence.
 - Una noticia es **vigente** si no está borrada, ya se publicó y su `vigenteHasta` no pasó.

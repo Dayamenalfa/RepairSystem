@@ -38,7 +38,7 @@ Resumen de lo que puede hacer cada actor y detalle de los casos más importantes
 | CU-12 | Solicitar recogida o entrega a domicilio y cancelarla | RF-010 |
 | CU-13 | Chatear con el taller | RF-012 |
 | CU-14 | Dejar una reseña de una reparación entregada | RF-015 |
-| CU-15 | Ver noticias del taller | RF-013 |
+| CU-15 | Ver noticias del taller (las nuevas se resaltan y se marcan como vistas) | RF-013 |
 | CU-16 | Buscar repuestos en la tienda | RF-014 |
 | CU-17 | Ver notificaciones y elegir canales | RF-019 |
 
@@ -59,7 +59,7 @@ Resumen de lo que puede hacer cada actor y detalle de los casos más importantes
 | CU-28 | Registrar materiales usados en una reparación | RF-016 |
 | CU-29 | Gestionar solicitudes de domicilio | RF-010 |
 | CU-30 | Chatear con los clientes | RF-012 |
-| CU-31 | Publicar noticias y promociones | RF-013 |
+| CU-31 | Publicar noticias y promociones eligiendo su tipo | RF-013 |
 | CU-32 | Administrar enlaces de la tienda | RF-014 |
 | CU-33 | Ver reseñas y satisfacción | RF-015, RF-017 |
 | CU-34 | Consultar estadísticas del taller | RF-017 |

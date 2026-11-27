@@ -104,7 +104,10 @@ Fórmula: `costoMateriales = Σ(precio × cantidad)`; `costoManoObra = horasEsti
 - **Mensaje:** `id`, `conversacionId`, `remitenteRol` (`CLIENTE`, `TECNICO`), `texto`, `fecha`, `leido`.
 
 ### Noticia
-`id`, `tecnicoId`, `titulo`, `texto`, `enlace`, `imagenUrl`, `publicadaDesde`, `vigenteHasta`, `activa`.
+`id`, `tecnicoId`, `titulo`, `texto`, `tipo` (`PROMOCION`, `NOVEDAD`, `AVISO`, `CONSEJO`; por defecto `NOVEDAD`), `enlace`, `imagenUrl`, `publicadaDesde`, `vigenteHasta`, `activa`.
+
+### NoticiaVista (migración V7)
+`usuarioId`, `noticiaId`, `fecha`. Clave primaria compuesta (`usuarioId`, `noticiaId`): una fila por cada noticia que un usuario ya vio. Una noticia es «nueva» para un cliente mientras no tenga esa fila.
 
 ### EnlaceTienda
 `id`, `tecnicoId`, `marca`, `modelo` (nullable), `categoria` (`CONTROLES`, `CABLES`, `CABEZALES`, `KITS_LIMPIEZA`, `PANTALLAS`, `BATERIAS`, `OTROS`), `nombre`, `url`, `tienda`, `activo`.
