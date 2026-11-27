@@ -5,6 +5,7 @@ import { HttpError, created, ok, type RouteDef } from '.'
 import type { SeedUsuario } from '../seed'
 import type {
   Cotizacion,
+  AjustarCotizacionRequest,
   CrearCotizacionRequest,
   Dispositivo,
   OpcionesCatalogo,
@@ -153,7 +154,7 @@ export const cotizacionesRoutes: RouteDef[] = [
           tipo: 'COTIZACION_REVISION',
           titulo: 'Cotización por revisar',
           mensaje: `${base.clienteNombre} pidió cotizar ${marca} ${modelo}: ${base.problema}.`,
-          enlaceInterno: '/taller/servicios',
+          enlaceInterno: '/taller/cotizaciones',
           leida: false,
           fecha: ahora.toISOString(),
         })
@@ -184,6 +185,51 @@ export const cotizacionesRoutes: RouteDef[] = [
         totalPages: Math.ceil(lista.length / size),
       }
       return ok(res)
+    },
+  },
+  {
+    method: 'GET',
+    path: '/cotizaciones/:id',
+    roles: ['CLIENTE', 'TECNICO'],
+    handler: (ctx) => {
+      marcarVencidas()
+      const c = db.cotizaciones.find((x) => x.id === Number(ctx.pathParams.id)) as
+        (Cotizacion & { clienteId?: number }) | undefined
+      if (!c || (ctx.user!.rol === 'CLIENTE' && !propia(c, ctx.user!)))
+        throw new HttpError(404, 'Cotización no encontrada')
+      return ok(c)
+    },
+  },
+  {
+    // El técnico ajusta o cotiza a mano; lo que no envía conserva su valor.
+    method: 'PATCH',
+    path: '/cotizaciones/:id',
+    roles: ['TECNICO'],
+    handler: (ctx) => {
+      marcarVencidas()
+      const c = db.cotizaciones.find((x) => x.id === Number(ctx.pathParams.id))
+      if (!c) throw new HttpError(404, 'Cotización no encontrada')
+      if (c.estado === 'APROBADA' || c.estado === 'RECHAZADA')
+        throw new HttpError(409, 'Esta cotización ya fue respondida y no se puede cambiar')
+      const d = body<AjustarCotizacionRequest>(ctx.data)
+      const horas = d.horasEstimadas ?? c.horasEstimadas
+      if (!(horas > 0)) throw new HttpError(400, 'Indica las horas estimadas')
+      const materiales = d.costoMateriales ?? c.costoMateriales
+      const margen = d.margenPorcentaje ?? c.margenPorcentaje
+      const manoObra = d.costoManoObra ?? horas * (db.configuracion.tarifaHora ?? 0)
+      if (materiales < 0 || manoObra < 0 || margen < 0)
+        throw new HttpError(400, 'Los valores no pueden ser negativos')
+      const total = Math.round((materiales + manoObra) * (1 + margen / 100) * 100) / 100
+      if (!(total > 0)) throw new HttpError(400, 'El total no puede ser 0')
+      c.horasEstimadas = horas
+      c.costoMateriales = materiales
+      c.costoManoObra = manoObra
+      c.margenPorcentaje = margen
+      c.total = total
+      c.estado = 'COTIZADA'
+      c.vigenteHasta = new Date(Date.now() + 7 * 86_400_000).toISOString()
+      c.fechaEntregaEstimada = fechaEstimadaPara(horas)
+      return ok(c)
     },
   },
   {

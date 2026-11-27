@@ -28,6 +28,14 @@ import { TecnicoInicioPage } from '@/pages/taller/TecnicoInicioPage'
 import { TecnicoReparacionesPage } from '@/pages/taller/TecnicoReparacionesPage'
 import { TecnicoReparacionDetallePage } from '@/pages/taller/TecnicoReparacionDetallePage'
 import { TecnicoCalendarioPage } from '@/pages/taller/TecnicoCalendarioPage'
+import { TecnicoChatPage } from '@/pages/taller/TecnicoChatPage'
+import { TecnicoNoticiasPage } from '@/pages/taller/TecnicoNoticiasPage'
+import { TecnicoMaterialesPage } from '@/pages/taller/TecnicoMaterialesPage'
+import { TecnicoServiciosPage } from '@/pages/taller/TecnicoServiciosPage'
+import { TecnicoCotizacionesPage } from '@/pages/taller/TecnicoCotizacionesPage'
+import { TecnicoTiendaPage } from '@/pages/taller/TecnicoTiendaPage'
+import { TecnicoConfiguracionPage } from '@/pages/taller/TecnicoConfiguracionPage'
+import { TecnicoDomiciliosPage } from '@/pages/taller/TecnicoDomiciliosPage'
 
 export function App() {
   return (
@@ -71,39 +79,20 @@ export function App() {
             <Route path="/taller/reparaciones" element={<TecnicoReparacionesPage />} />
             <Route path="/taller/reparaciones/:id" element={<TecnicoReparacionDetallePage />} />
             <Route path="/taller/calendario" element={<TecnicoCalendarioPage />} />
-            <Route
-              path="/taller/chat"
-              element={<PlaceholderPage title="Chat con clientes" hito="H7" />}
-            />
-            <Route
-              path="/taller/noticias"
-              element={<PlaceholderPage title="Noticias y promociones" hito="H7" />}
-            />
-            <Route
-              path="/taller/materiales"
-              element={<PlaceholderPage title="Inventario de materiales" hito="H7" />}
-            />
-            <Route
-              path="/taller/servicios"
-              element={<PlaceholderPage title="Catálogo de servicios" hito="H7" />}
-            />
-            <Route
-              path="/taller/configuracion"
-              element={<PlaceholderPage title="Configuración del taller" hito="H7" />}
-            />
-            <Route
-              path="/taller/domicilios"
-              element={<PlaceholderPage title="Domicilios" hito="H7" />}
-            />
+            <Route path="/taller/chat" element={<TecnicoChatPage />} />
+            <Route path="/taller/noticias" element={<TecnicoNoticiasPage />} />
+            <Route path="/taller/materiales" element={<TecnicoMaterialesPage />} />
+            <Route path="/taller/servicios" element={<TecnicoServiciosPage />} />
+            <Route path="/taller/cotizaciones" element={<TecnicoCotizacionesPage />} />
+            <Route path="/taller/tienda" element={<TecnicoTiendaPage />} />
+            <Route path="/taller/configuracion" element={<TecnicoConfiguracionPage />} />
+            <Route path="/taller/domicilios" element={<TecnicoDomiciliosPage />} />
             <Route
               path="/taller/estadisticas"
               element={<PlaceholderPage title="Estadísticas" hito="H8" />}
             />
             <Route path="/taller/resenas" element={<PlaceholderPage title="Reseñas" hito="H8" />} />
-            <Route
-              path="/taller/notificaciones"
-              element={<PlaceholderPage title="Notificaciones" hito="H7" />}
-            />
+            <Route path="/taller/notificaciones" element={<ClienteNotificacionesPage />} />
           </Route>
         </Route>
 

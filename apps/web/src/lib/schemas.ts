@@ -123,3 +123,130 @@ export const mensajeSchema = z.object({
   texto: z.string().trim().min(1, 'Escribe un mensaje').max(2000, 'Máximo 2000 caracteres'),
 })
 export type MensajeFormValues = z.infer<typeof mensajeSchema>
+
+// ─── Técnico II (H7) ──────────────────────────────────────────────
+export const materialSchema = z.object({
+  nombre: z.string().trim().min(2, 'Escribe el nombre').max(100, 'Máximo 100 caracteres'),
+  categoria: z.string().trim().min(2, 'Escribe la categoría').max(60, 'Máximo 60 caracteres'),
+  unidad: z.string().max(20, 'Máximo 20 caracteres'),
+  costoUnitario: numeroTexto({ min: 0, requerido: true }),
+  stock: numeroTexto({ min: 0, entero: true }),
+  stockMinimo: numeroTexto({ min: 0, entero: true, requerido: true }),
+  activo: z.boolean(),
+})
+export type MaterialFormValues = z.infer<typeof materialSchema>
+
+export const compraSchema = z.object({
+  cantidad: numeroTexto({ min: 1, entero: true, requerido: true }),
+  costoTotal: numeroTexto({ min: 1, requerido: true }),
+  notas: z.string().max(200, 'Máximo 200 caracteres'),
+})
+export type CompraFormValues = z.infer<typeof compraSchema>
+
+export const servicioSchema = z.object({
+  tipoDispositivo: z.enum([
+    'CELULAR',
+    'PORTATIL',
+    'TABLET',
+    'CONSOLA',
+    'TELEVISOR',
+    'CONTROL',
+    'OTRO',
+  ]),
+  marca: z.string().trim().min(2, 'Escribe la marca').max(50, 'Máximo 50 caracteres'),
+  modelo: z.string().max(80, 'Máximo 80 caracteres'),
+  problema: z.string().trim().min(3, 'Describe el problema').max(200, 'Máximo 200 caracteres'),
+  horasEstimadas: numeroTexto({ min: 0.5, max: 500, requerido: true }),
+  materiales: z.array(
+    z.object({
+      materialId: z.string().min(1, 'Elige un material'),
+      cantidad: numeroTexto({ min: 1, entero: true, requerido: true }),
+    }),
+  ),
+  activo: z.boolean(),
+})
+export type ServicioFormValues = z.infer<typeof servicioSchema>
+
+const telefono = z
+  .string()
+  .refine((v) => v === '' || /^\+?\d{10,15}$/.test(v), 'Entre 10 y 15 dígitos (con + opcional)')
+
+export const configuracionSchema = z
+  .object({
+    tarifaHora: numeroTexto({ min: 0, requerido: true }),
+    margenPorcentaje: numeroTexto({ min: 0, max: 500, requerido: true }),
+    horasPorDia: numeroTexto({ min: 1, max: 24, requerido: true }),
+    horaInicio: z.string().regex(/^\d{2}:\d{2}$/, 'Elige la hora de inicio'),
+    horaFin: z.string().regex(/^\d{2}:\d{2}$/, 'Elige la hora de fin'),
+    diasLaborales: z.array(z.string()).min(1, 'Elige al menos un día'),
+    telefonoWhatsapp: telefono,
+    mensajeriaNombre: z.string().max(80, 'Máximo 80 caracteres'),
+    mensajeriaWhatsapp: telefono,
+    garantiaDiasPorDefecto: numeroTexto({ min: 0, max: 365, entero: true, requerido: true }),
+  })
+  .superRefine((v, ctx) => {
+    if (v.horaInicio >= v.horaFin) {
+      ctx.addIssue({ code: 'custom', path: ['horaFin'], message: 'Debe ser posterior al inicio' })
+      return
+    }
+    const minutos = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5))
+    if (Number(v.horasPorDia) * 60 > minutos(v.horaFin) - minutos(v.horaInicio)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['horasPorDia'],
+        message: 'Las horas por día no caben en la jornada',
+      })
+    }
+  })
+export type ConfiguracionFormValues = z.infer<typeof configuracionSchema>
+
+const urlOpcional = z
+  .string()
+  .refine(
+    (v) => v.trim() === '' || /^https?:\/\/\S+$/.test(v.trim()),
+    'Debe empezar por http:// o https://',
+  )
+
+export const noticiaSchema = z.object({
+  titulo: z.string().trim().min(3, 'Mínimo 3 caracteres').max(150, 'Máximo 150 caracteres'),
+  texto: z.string().trim().min(1, 'Escribe el texto').max(1000, 'Máximo 1000 caracteres'),
+  tipo: z.enum(['PROMOCION', 'NOVEDAD', 'AVISO', 'CONSEJO']),
+  enlace: urlOpcional,
+  imagenUrl: urlOpcional,
+  vigenteHasta: z
+    .string()
+    .refine(
+      (v) => v === '' || v > new Date().toISOString().slice(0, 10),
+      'Debe ser una fecha futura',
+    ),
+})
+export type NoticiaFormValues = z.infer<typeof noticiaSchema>
+
+export const enlaceTiendaSchema = z.object({
+  marca: z.string().trim().min(2, 'Escribe la marca').max(50, 'Máximo 50 caracteres'),
+  modelo: z.string().max(80, 'Máximo 80 caracteres'),
+  categoria: z.enum([
+    'CONTROLES',
+    'CABLES',
+    'CABEZALES',
+    'KITS_LIMPIEZA',
+    'PANTALLAS',
+    'BATERIAS',
+    'OTROS',
+  ]),
+  nombre: z.string().trim().min(2, 'Escribe el nombre').max(120, 'Máximo 120 caracteres'),
+  url: z
+    .string()
+    .trim()
+    .regex(/^https?:\/\/\S+$/, 'Debe empezar por http:// o https:// y no llevar espacios'),
+  tienda: z.string().trim().min(2, 'Escribe la tienda').max(80, 'Máximo 80 caracteres'),
+})
+export type EnlaceTiendaFormValues = z.infer<typeof enlaceTiendaSchema>
+
+export const ajusteCotizacionSchema = z.object({
+  horasEstimadas: numeroTexto({ min: 0.5, max: 500, requerido: true }),
+  costoMateriales: numeroTexto({ min: 0, requerido: true }),
+  costoManoObra: numeroTexto({ min: 0 }), // vacío = horas × tarifa
+  margenPorcentaje: numeroTexto({ min: 0, max: 500, requerido: true }),
+})
+export type AjusteCotizacionFormValues = z.infer<typeof ajusteCotizacionSchema>

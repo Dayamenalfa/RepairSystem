@@ -1,6 +1,38 @@
-import { db } from '../db'
-import { ok, type RouteDef } from '.'
-import type { EnlaceTienda, MarcaTienda } from '@/types'
+import { db, nextId } from '../db'
+import { HttpError, created, noContent, ok, type RouteDef } from '.'
+import type { CategoriaTienda, EnlaceTienda, EnlaceTiendaRequest, MarcaTienda } from '@/types'
+
+const CATEGORIAS: CategoriaTienda[] = [
+  'CONTROLES',
+  'CABLES',
+  'CABEZALES',
+  'KITS_LIMPIEZA',
+  'PANTALLAS',
+  'BATERIAS',
+  'OTROS',
+]
+
+function body<T>(data: unknown): T {
+  return (typeof data === 'string' ? JSON.parse(data) : data) as T
+}
+
+function limpiar(d: EnlaceTiendaRequest): Omit<EnlaceTienda, 'id'> {
+  if (!d.marca?.trim()) throw new HttpError(400, 'La marca es obligatoria')
+  if (!d.nombre?.trim()) throw new HttpError(400, 'El nombre es obligatorio')
+  if (!d.tienda?.trim()) throw new HttpError(400, 'La tienda es obligatoria')
+  if (!CATEGORIAS.includes(d.categoria)) throw new HttpError(400, 'Categoría no válida')
+  const url = d.url?.trim() ?? ''
+  if (!/^https?:\/\/\S+$/.test(url))
+    throw new HttpError(400, 'El enlace debe empezar por http:// o https:// y no llevar espacios')
+  return {
+    marca: d.marca.trim(),
+    modelo: d.modelo?.trim() || undefined,
+    categoria: d.categoria,
+    nombre: d.nombre.trim(),
+    url,
+    tienda: d.tienda.trim(),
+  }
+}
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim()
 
@@ -37,6 +69,41 @@ export const tiendaRoutes: RouteDef[] = [
         )
         .sort((a, b) => a.marca.localeCompare(b.marca) || a.nombre.localeCompare(b.nombre))
       return ok(lista)
+    },
+  },
+  {
+    method: 'POST',
+    path: '/tienda/enlaces',
+    roles: ['TECNICO'],
+    handler: (ctx) => {
+      const nuevo: EnlaceTienda = {
+        id: nextId(db.enlacesTienda),
+        ...limpiar(body<EnlaceTiendaRequest>(ctx.data)),
+      }
+      db.enlacesTienda.push(nuevo)
+      return created(nuevo)
+    },
+  },
+  {
+    method: 'PUT',
+    path: '/tienda/enlaces/:id',
+    roles: ['TECNICO'],
+    handler: (ctx) => {
+      const e = db.enlacesTienda.find((x) => x.id === Number(ctx.pathParams.id))
+      if (!e) throw new HttpError(404, 'Enlace no encontrado')
+      Object.assign(e, limpiar(body<EnlaceTiendaRequest>(ctx.data)))
+      return ok(e)
+    },
+  },
+  {
+    method: 'DELETE',
+    path: '/tienda/enlaces/:id',
+    roles: ['TECNICO'],
+    handler: (ctx) => {
+      const i = db.enlacesTienda.findIndex((x) => x.id === Number(ctx.pathParams.id))
+      if (i < 0) throw new HttpError(404, 'Enlace no encontrado')
+      db.enlacesTienda.splice(i, 1)
+      return noContent()
     },
   },
 ]

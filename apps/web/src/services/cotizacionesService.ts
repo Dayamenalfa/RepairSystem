@@ -1,5 +1,11 @@
 import { http } from '@/lib/http'
-import type { Cotizacion, CrearCotizacionRequest, OpcionesCatalogo, Page } from '@/types'
+import type {
+  AjustarCotizacionRequest,
+  Cotizacion,
+  CrearCotizacionRequest,
+  OpcionesCatalogo,
+  Page,
+} from '@/types'
 
 export const cotizacionesService = {
   opciones: () => http.get<OpcionesCatalogo>('/catalogo/opciones').then((r) => r.data),
@@ -9,4 +15,6 @@ export const cotizacionesService = {
     http.post<Cotizacion>('/cotizaciones', data).then((r) => r.data),
   responder: (id: number, accion: 'APROBAR' | 'RECHAZAR') =>
     http.patch<Cotizacion>(`/cotizaciones/${id}/respuesta`, { accion }).then((r) => r.data),
+  ajustar: (id: number, data: AjustarCotizacionRequest) =>
+    http.patch<Cotizacion>(`/cotizaciones/${id}`, data).then((r) => r.data),
 }
