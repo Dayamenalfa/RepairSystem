@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { cotizacionesService } from '@/services/cotizacionesService'
-import type { CrearCotizacionRequest } from '@/types'
+import type { AjustarCotizacionRequest, CrearCotizacionRequest } from '@/types'
 
 export function useOpcionesCatalogo() {
   return useQuery({
@@ -10,10 +10,10 @@ export function useOpcionesCatalogo() {
   })
 }
 
-export function useCotizaciones(page = 0, size = 10) {
+export function useCotizaciones(page = 0, size = 10, estado?: string) {
   return useQuery({
-    queryKey: ['cotizaciones', page, size],
-    queryFn: () => cotizacionesService.listar({ page, size }),
+    queryKey: ['cotizaciones', page, size, estado],
+    queryFn: () => cotizacionesService.listar({ page, size, estado }),
     placeholderData: keepPreviousData,
   })
 }
@@ -36,5 +36,14 @@ export function useResponderCotizacion() {
       queryClient.invalidateQueries({ queryKey: ['ordenes'] })
       queryClient.invalidateQueries({ queryKey: ['dispositivos'] })
     },
+  })
+}
+
+export function useAjustarCotizacion() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number; data: AjustarCotizacionRequest }) =>
+      cotizacionesService.ajustar(id, data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['cotizaciones'] }),
   })
 }

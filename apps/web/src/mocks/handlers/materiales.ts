@@ -1,8 +1,21 @@
-import { db } from '../db'
-import { ok, type RouteDef } from '.'
-import type { Material, Page } from '@/types'
+import { db, nextId } from '../db'
+import { HttpError, created, ok, type RouteDef } from '.'
+import type { CompraMaterial, CompraRequest, Material, MaterialRequest, Page } from '@/types'
 
 const sinTildes = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+
+function body<T>(data: unknown): T {
+  return (typeof data === 'string' ? JSON.parse(data) : data) as T
+}
+
+function validar(d: MaterialRequest) {
+  if (!d.nombre?.trim()) throw new HttpError(400, 'El nombre es obligatorio')
+  if (!d.categoria?.trim()) throw new HttpError(400, 'La categoría es obligatoria')
+  if (!(d.costoUnitario >= 0)) throw new HttpError(400, 'El costo unitario no puede ser negativo')
+  if (!(d.stockMinimo >= 0)) throw new HttpError(400, 'El stock mínimo no puede ser negativo')
+  if (d.stock !== undefined && d.stock < 0)
+    throw new HttpError(400, 'El stock no puede ser negativo')
+}
 
 export const materialesRoutes: RouteDef[] = [
   {
@@ -30,6 +43,68 @@ export const materialesRoutes: RouteDef[] = [
         totalPages: Math.ceil(lista.length / size),
       }
       return ok(res)
+    },
+  },
+  {
+    method: 'POST',
+    path: '/materiales',
+    roles: ['TECNICO'],
+    handler: (ctx) => {
+      const d = body<MaterialRequest>(ctx.data)
+      validar(d)
+      const nuevo: Material = {
+        id: nextId(db.materiales),
+        nombre: d.nombre.trim(),
+        categoria: d.categoria.trim(),
+        unidad: d.unidad?.trim() || 'unidad',
+        costoUnitario: d.costoUnitario,
+        stock: d.stock ?? 0,
+        stockMinimo: d.stockMinimo,
+        activo: d.activo ?? true,
+      }
+      db.materiales.push(nuevo)
+      return created(nuevo)
+    },
+  },
+  {
+    method: 'PUT',
+    path: '/materiales/:id',
+    roles: ['TECNICO'],
+    handler: (ctx) => {
+      const m = db.materiales.find((x) => x.id === Number(ctx.pathParams.id))
+      if (!m) throw new HttpError(404, 'Material no encontrado')
+      const d = body<MaterialRequest>(ctx.data)
+      validar(d)
+      // El stock solo cambia con compras y con el uso en órdenes.
+      m.nombre = d.nombre.trim()
+      m.categoria = d.categoria.trim()
+      m.unidad = d.unidad?.trim() || m.unidad
+      m.costoUnitario = d.costoUnitario
+      m.stockMinimo = d.stockMinimo
+      if (d.activo !== undefined) m.activo = d.activo
+      return ok(m)
+    },
+  },
+  {
+    method: 'POST',
+    path: '/materiales/:id/compras',
+    roles: ['TECNICO'],
+    handler: (ctx) => {
+      const m = db.materiales.find((x) => x.id === Number(ctx.pathParams.id))
+      if (!m) throw new HttpError(404, 'Material no encontrado')
+      const d = body<CompraRequest>(ctx.data)
+      if (!(d.cantidad > 0)) throw new HttpError(400, 'La cantidad debe ser mayor que 0')
+      if (!(d.costoTotal > 0)) throw new HttpError(400, 'El costo total debe ser mayor que 0')
+      m.stock += d.cantidad
+      m.costoUnitario = Math.round((d.costoTotal / d.cantidad) * 100) / 100
+      const compra: CompraMaterial = {
+        id: Date.now() % 1_000_000,
+        materialId: m.id,
+        cantidad: d.cantidad,
+        costoTotal: d.costoTotal,
+        fecha: new Date().toISOString(),
+      }
+      return created(compra)
     },
   },
 ]

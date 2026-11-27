@@ -15,6 +15,7 @@ import { noticiasRoutes } from './noticias'
 import { notificacionesRoutes } from './notificaciones'
 import { ordenesRoutes } from './ordenes'
 import { seguimientoRoutes } from './seguimiento'
+import { serviciosRoutes } from './servicios'
 import { tallerRoutes } from './taller'
 import { tiendaRoutes } from './tienda'
 
@@ -80,6 +81,7 @@ export const allRoutes: RouteDef[] = [
   ...notificacionesRoutes,
   ...ordenesRoutes,
   ...seguimientoRoutes,
+  ...serviciosRoutes,
   ...tallerRoutes,
   ...tiendaRoutes,
 ]
