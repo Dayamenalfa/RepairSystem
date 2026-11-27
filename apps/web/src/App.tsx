@@ -11,6 +11,14 @@ import { RegisterClientePage } from '@/pages/auth/RegisterClientePage'
 import { RegisterTecnicoPage } from '@/pages/auth/RegisterTecnicoPage'
 import { RecoverPasswordPage } from '@/pages/auth/RecoverPasswordPage'
 
+// 👇 NUEVAS PÁGINAS DE H4
+import { SeguimientoPage } from '@/pages/SeguimientoPage'
+import { ClienteInicioPage } from '@/pages/cliente/ClienteInicioPage'
+import { ClienteReparacionesPage } from '@/pages/cliente/ClienteReparacionesPage'
+import { ClienteReparacionDetallePage } from '@/pages/cliente/ClienteReparacionDetallePage'
+import { ClienteDispositivosPage } from '@/pages/cliente/ClienteDispositivosPage'
+import { ClienteNotificacionesPage } from '@/pages/cliente/ClienteNotificacionesPage'
+
 export function App() {
   return (
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
@@ -24,32 +32,22 @@ export function App() {
           <Route path="/registro-tecnico" element={<RegisterTecnicoPage />} />
           <Route path="/recuperar-password" element={<RecoverPasswordPage />} />
           <Route path="/privacidad" element={<PrivacyPage />} />
-          <Route
-            path="/seguimiento/:codigo"
-            element={<PlaceholderPage title="Seguimiento de reparación" hito="H4" />}
-          />
+
+          {/* 👇 Reemplazado el placeholder de seguimiento */}
+          <Route path="/seguimiento/:codigo" element={<SeguimientoPage />} />
           <Route path="*" element={<PlaceholderPage title="Página no encontrada" hito="—" />} />
         </Route>
 
         <Route element={<RequireRole rol="CLIENTE" />}>
           <Route element={<AppShell />}>
-            <Route
-              path="/cliente/inicio"
-              element={<PlaceholderPage title="Inicio — Cliente" hito="H4" />}
-            />
-            {/* ... Las demás rutas de cliente se mantienen igual ... */}
-            <Route
-              path="/cliente/reparaciones"
-              element={<PlaceholderPage title="Mis reparaciones" hito="H4" />}
-            />
-            <Route
-              path="/cliente/reparaciones/:id"
-              element={<PlaceholderPage title="Detalle de reparación" hito="H4" />}
-            />
-            <Route
-              path="/cliente/dispositivos"
-              element={<PlaceholderPage title="Mis dispositivos" hito="H4" />}
-            />
+            {/* 👇 Reemplazados los placeholders del cliente para H4 */}
+            <Route path="/cliente/inicio" element={<ClienteInicioPage />} />
+            <Route path="/cliente/reparaciones" element={<ClienteReparacionesPage />} />
+            <Route path="/cliente/reparaciones/:id" element={<ClienteReparacionDetallePage />} />
+            <Route path="/cliente/dispositivos" element={<ClienteDispositivosPage />} />
+            <Route path="/cliente/notificaciones" element={<ClienteNotificacionesPage />} />
+
+            {/* Los que siguen son de H5 y se quedan como placeholder por ahora */}
             <Route
               path="/cliente/cotizar"
               element={<PlaceholderPage title="Cotizar reparación" hito="H5" />}
@@ -63,13 +61,10 @@ export function App() {
               path="/cliente/chat"
               element={<PlaceholderPage title="Chat con el técnico" hito="H5" />}
             />
-            <Route
-              path="/cliente/notificaciones"
-              element={<PlaceholderPage title="Notificaciones" hito="H4" />}
-            />
+            {/* Nota: Perfil no estaba en el plan de H4, se hará en otro hito */}
             <Route
               path="/cliente/perfil"
-              element={<PlaceholderPage title="Mi perfil" hito="H4" />}
+              element={<PlaceholderPage title="Mi perfil" hito="H5+" />}
             />
           </Route>
         </Route>
@@ -80,7 +75,6 @@ export function App() {
               path="/taller/inicio"
               element={<PlaceholderPage title="Inicio — Taller" hito="H6" />}
             />
-            {/* ... Las demás rutas de taller se mantienen igual ... */}
             <Route
               path="/taller/reparaciones"
               element={<PlaceholderPage title="Reparaciones" hito="H6" />}

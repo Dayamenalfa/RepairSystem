@@ -25,6 +25,7 @@ import {
 import { homeRouteForRole, useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/cn'
 import { Avatar } from '@/components/ui/Avatar'
+import { useContadorNotificaciones } from '@/hooks/useNotificaciones' // 👈 NUEVO IMPORT
 
 interface MenuItem {
   to: string
@@ -121,6 +122,9 @@ export function AppShell() {
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
 
+  // 👇 NUEVO HOOK PARA EL CONTADOR
+  const { data: noLeidas } = useContadorNotificaciones()
+
   useEffect(() => {
     if (!menuOpen) return
     const handleEscape = (e: KeyboardEvent) => {
@@ -190,10 +194,16 @@ export function AppShell() {
             {notificationsLink && (
               <Link
                 to={notificationsLink}
-                className="text-carbon hover:text-ash"
+                className="relative text-carbon hover:text-ash" // 👈 Añadido 'relative'
                 aria-label="Notificaciones"
               >
                 <Bell size={20} />
+                {/* 👇 BADGE DEL CONTADOR */}
+                {noLeidas ? (
+                  <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-status-danger text-canvas text-[10px] font-bold">
+                    {noLeidas > 9 ? '9+' : noLeidas}
+                  </span>
+                ) : null}
               </Link>
             )}
             <div className="flex items-center gap-2">
