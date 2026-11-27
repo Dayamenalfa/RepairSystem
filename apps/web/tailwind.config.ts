@@ -1,20 +1,22 @@
 import type { Config } from 'tailwindcss'
 
-// Sistema de diseño de RepairSystem. Referencia: docs/design/DESIGN.md
-// REGLAS: los colores viven SOLO aquí (nunca hex en las clases). Esquinas rectas,
-// sin sombras de elevación, sin degradados. Ver docs/standards/FRONTEND_STANDARDS.md.
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
-    // Se REEMPLAZAN (no se extienden) para que solo existan los tokens del diseño.
     colors: {
       transparent: 'transparent',
       current: 'currentColor',
-      canvas: '#FFFFFF', // fondo de página y de la cabecera
-      carbon: '#262626', // texto principal y franja oscura (footer / menú lateral)
-      fog: '#F1F1F1', // franja alterna y fondo sutil
-      concrete: '#BBBBBB', // SOLO líneas divisorias y bordes (no sirve como texto)
-      ash: '#6B6B6B', // texto secundario / ayudas (contraste AA sobre canvas y fog)
+      canvas: '#FFFFFF',
+      carbon: '#262626',
+      fog: '#F1F1F1',
+      concrete: '#BBBBBB',
+      ash: '#6B6B6B',
+      accent: {
+        DEFAULT: '#0f766e', // teal-700 (texto/botones)
+        hover: '#0d9488', // teal-600 (hover/bordes)
+        light: '#f0fdfa', // teal-50 (fondos suaves)
+        medium: '#ccfbf1', // teal-100 (bordes suaves)
+      },
       status: {
         success: '#1F7A3D',
         'success-bg': '#E8F3EC',
@@ -26,7 +28,7 @@ export default {
         'info-bg': '#E6F0F7',
       },
     },
-    borderRadius: { none: '0px', DEFAULT: '0px', full: '9999px' }, // full: solo avatares y puntos
+    borderRadius: { none: '0px', DEFAULT: '0px', full: '9999px' },
     boxShadow: { none: 'none', DEFAULT: 'none' },
     fontFamily: {
       sans: ['"Inter Variable"', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],

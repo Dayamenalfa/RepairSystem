@@ -14,7 +14,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variantClasses: Record<ButtonVariant, string> = {
-  primary: 'border-carbon bg-carbon text-canvas hover:bg-canvas hover:text-carbon',
+  primary: 'border-accent bg-accent text-canvas hover:bg-accent-hover hover:border-accent-hover',
   secondary: 'border-carbon bg-canvas text-carbon hover:bg-carbon hover:text-canvas',
   ghost: 'border-transparent bg-transparent text-carbon hover:underline',
   danger:
