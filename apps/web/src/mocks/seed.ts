@@ -3,6 +3,7 @@ import type {
   ConfiguracionTaller,
   Conversacion,
   Cotizacion,
+  DiaLaboral,
   Dispositivo,
   EnlaceTienda,
   EstadoUsuario,
@@ -34,6 +35,12 @@ export interface SeedUsuario {
   fechaCarga?: string
 }
 
+// La notificación en el cliente no lleva usuarioId (el contrato lo esconde),
+// pero el mock necesita saber a quién pertenece para filtrar en GET /api/notificaciones.
+export interface NotificacionSeed extends Notificacion {
+  usuarioId: number
+}
+
 export interface SeedDb {
   usuarios: SeedUsuario[]
   dispositivos: Dispositivo[]
@@ -46,7 +53,7 @@ export interface SeedDb {
   mensajes: Mensaje[]
   noticias: Noticia[]
   enlacesTienda: EnlaceTienda[]
-  notificaciones: Notificacion[]
+  notificaciones: NotificacionSeed[]
   servicios: ServicioCatalogo[]
   configuracion: ConfiguracionTaller
 }
@@ -136,39 +143,11 @@ const dispositivos: Dispositivo[] = [
     serial: 'SN-LN-002',
     activo: true,
   },
-  {
-    id: 3,
-    clienteId: 1,
-    tipo: 'CONSOLA',
-    marca: 'Nintendo',
-    modelo: 'Switch OLED',
-    activo: true,
-  },
+  { id: 3, clienteId: 1, tipo: 'CONSOLA', marca: 'Nintendo', modelo: 'Switch OLED', activo: true },
   // cliente 4
-  {
-    id: 4,
-    clienteId: 4,
-    tipo: 'CELULAR',
-    marca: 'Apple',
-    modelo: 'iPhone 13',
-    activo: true,
-  },
-  {
-    id: 5,
-    clienteId: 4,
-    tipo: 'TABLET',
-    marca: 'Xiaomi',
-    modelo: 'Pad 5',
-    activo: true,
-  },
-  {
-    id: 6,
-    clienteId: 4,
-    tipo: 'TELEVISOR',
-    marca: 'Sony',
-    modelo: 'Bravia 55"',
-    activo: true,
-  },
+  { id: 4, clienteId: 4, tipo: 'CELULAR', marca: 'Apple', modelo: 'iPhone 13', activo: true },
+  { id: 5, clienteId: 4, tipo: 'TABLET', marca: 'Xiaomi', modelo: 'Pad 5', activo: true },
+  { id: 6, clienteId: 4, tipo: 'TELEVISOR', marca: 'Sony', modelo: 'Bravia 55"', activo: true },
 ]
 
 const ordenes: OrdenDetalle[] = [
@@ -189,13 +168,20 @@ const ordenes: OrdenDetalle[] = [
     total: 160000,
     saldoPendiente: 160000,
     garantiaDias: 30,
-    progreso: 5,
+    progreso: 10,
     lineaTiempo: [
       { estado: 'RECIBIDO', fecha: '2026-11-15T09:00:00-05:00', nota: 'Equipo recibido en taller' },
     ],
     materiales: [],
     pagos: [],
-    fotos: [],
+    fotos: [
+      {
+        id: 1,
+        url: '/api/archivos/fotos/ab12cd34ef.jpg',
+        momento: 'RECEPCION',
+        descripcion: 'Estado inicial: carcasa trasera con golpe en la esquina inferior',
+      },
+    ],
   },
   {
     id: 2,
@@ -214,7 +200,7 @@ const ordenes: OrdenDetalle[] = [
     total: 120000,
     saldoPendiente: 120000,
     garantiaDias: 30,
-    progreso: 20,
+    progreso: 25,
     lineaTiempo: [
       { estado: 'RECIBIDO', fecha: '2026-11-13T10:30:00-05:00' },
       {
@@ -257,7 +243,20 @@ const ordenes: OrdenDetalle[] = [
     ],
     materiales: [],
     pagos: [],
-    fotos: [],
+    fotos: [
+      {
+        id: 2,
+        url: '/api/archivos/fotos/1122334455.jpg',
+        momento: 'RECEPCION',
+        descripcion: 'Consola y Joycon recibidos',
+      },
+      {
+        id: 3,
+        url: '/api/archivos/fotos/6677889900.jpg',
+        momento: 'PROCESO',
+        descripcion: 'Joycon izquierdo desarmado, módulo a reemplazar',
+      },
+    ],
   },
   {
     id: 4,
@@ -300,7 +299,20 @@ const ordenes: OrdenDetalle[] = [
         notas: 'Abono inicial',
       },
     ],
-    fotos: [],
+    fotos: [
+      {
+        id: 4,
+        url: '/api/archivos/fotos/aabbccdd11.jpg',
+        momento: 'RECEPCION',
+        descripcion: 'Pantalla agrietada en toda la superficie',
+      },
+      {
+        id: 5,
+        url: '/api/archivos/fotos/eeff001122.jpg',
+        momento: 'PROCESO',
+        descripcion: 'Pantalla retirada, marco limpio',
+      },
+    ],
   },
   {
     id: 5,
@@ -308,7 +320,7 @@ const ordenes: OrdenDetalle[] = [
     dispositivo: dispositivos[4],
     clienteNombre: 'María Fernanda Suárez Cadena',
     estado: 'REPARADO',
-    grupo: 'EN_PROCESO',
+    grupo: 'TERMINADA',
     prioridad: 'BAJA',
     fallaReportada: 'Batería se descarga muy rápido',
     diagnostico: 'Cambio de batería',
@@ -334,14 +346,7 @@ const ordenes: OrdenDetalle[] = [
     materiales: [
       { materialId: 2, nombre: 'Batería Xiaomi Pad 5', cantidad: 1, costoUnitario: 120000 },
     ],
-    pagos: [
-      {
-        id: 2,
-        monto: 200000,
-        metodo: 'EFECTIVO',
-        fecha: '2026-11-13T16:30:00-05:00',
-      },
-    ],
+    pagos: [{ id: 2, monto: 200000, metodo: 'EFECTIVO', fecha: '2026-11-13T16:30:00-05:00' }],
     fotos: [],
   },
   {
@@ -372,15 +377,15 @@ const ordenes: OrdenDetalle[] = [
       { estado: 'ENTREGADO', fecha: '2026-11-02T15:30:00-05:00' },
     ],
     materiales: [{ materialId: 3, nombre: 'Fuente 19V 3.42A', cantidad: 1, costoUnitario: 80000 }],
-    pagos: [
+    pagos: [{ id: 3, monto: 200000, metodo: 'TRANSFERENCIA', fecha: '2026-11-02T15:00:00-05:00' }],
+    fotos: [
       {
-        id: 3,
-        monto: 200000,
-        metodo: 'TRANSFERENCIA',
-        fecha: '2026-11-02T15:00:00-05:00',
+        id: 6,
+        url: '/api/archivos/fotos/123abc456d.jpg',
+        momento: 'ENTREGA',
+        descripcion: 'Equipo encendido y funcionando al momento de la entrega',
       },
     ],
-    fotos: [],
     resena: {
       id: 1,
       ordenId: 6,
@@ -504,7 +509,7 @@ const ordenes: OrdenDetalle[] = [
     total: 120000,
     saldoPendiente: 120000,
     garantiaDias: 30,
-    progreso: 5,
+    progreso: 10,
     lineaTiempo: [{ estado: 'RECIBIDO', fecha: '2026-11-16T08:30:00-05:00' }],
     materiales: [],
     pagos: [],
@@ -527,7 +532,9 @@ const cotizaciones: Cotizacion[] = [
     total: 586500,
     horasEstimadas: 4,
     fechaEntregaEstimada: '2026-11-22T17:00:00-05:00',
-    vigenteHasta: '2026-11-30T23:59:59-05:00',
+    vigenteHasta: '2026-11-21T23:59:59-05:00',
+    fechaCreacion: '2026-11-14T11:00:00-05:00',
+    clienteNombre: 'Andrés Camilo Pérez Gutiérrez',
   },
   {
     id: 2,
@@ -542,6 +549,8 @@ const cotizaciones: Cotizacion[] = [
     margenPorcentaje: 0,
     total: 0,
     horasEstimadas: 0,
+    fechaCreacion: '2026-11-14T08:00:00-05:00',
+    clienteNombre: 'María Fernanda Suárez Cadena',
   },
 ]
 
@@ -637,7 +646,8 @@ const compras: CompraMaterial[] = [
 const domicilios: SolicitudDomicilio[] = [
   {
     id: 1,
-    ordenId: 2,
+    ordenId: 10,
+    codigoSeguimiento: 'RS-2026-0010',
     tipo: 'RECOGIDA',
     estado: 'CONFIRMADA',
     direccion: 'Calle 15 # 12-34',
@@ -645,11 +655,15 @@ const domicilios: SolicitudDomicilio[] = [
     referencias: 'Casa esquinera, portón negro',
     ventanaHoraria: '14:00 - 17:00',
     fechaPreferida: '2026-11-17',
-    whatsappUrl: 'https://wa.me/573001234567?text=Hola%2C%20confirmo%20recogida%20RS-2026-0002',
+    whatsappUrl: 'https://wa.me/573005556677?text=Hola%2C%20confirmo%20recogida%20RS-2026-0010',
+    clienteNombre: 'Andrés Camilo Pérez Gutiérrez',
+    clienteTelefono: '3001234567',
+    fechaCreacion: '2026-11-16T10:00:00-05:00',
   },
   {
     id: 2,
-    ordenId: 4,
+    ordenId: 5,
+    codigoSeguimiento: 'RS-2026-0005',
     tipo: 'ENTREGA',
     estado: 'PENDIENTE',
     direccion: 'Carrera 23 # 8-15',
@@ -657,7 +671,25 @@ const domicilios: SolicitudDomicilio[] = [
     referencias: 'Apto 502, edificio azul',
     ventanaHoraria: '09:00 - 12:00',
     fechaPreferida: '2026-11-16',
-    whatsappUrl: 'https://wa.me/573102223344?text=Hola%2C%20agendo%20entrega%20RS-2026-0004',
+    whatsappUrl: 'https://wa.me/573005556677?text=Hola%2C%20agendo%20entrega%20RS-2026-0005',
+    clienteNombre: 'María Fernanda Suárez Cadena',
+    clienteTelefono: '3102223344',
+    fechaCreacion: '2026-11-16T09:00:00-05:00',
+  },
+  {
+    id: 3,
+    tipo: 'RECOGIDA',
+    estado: 'CANCELADA',
+    direccion: 'Carrera 23 # 8-15',
+    barrio: 'La Nevada',
+    referencias: 'Apto 502, edificio azul',
+    ventanaHoraria: '15:00 - 18:00',
+    fechaPreferida: '2026-11-12',
+    whatsappUrl: 'https://wa.me/573005556677?text=Hola%2C%20solicito%20recogida',
+    motivoCancelacion: 'Finalmente llevé el equipo directamente al taller',
+    clienteNombre: 'María Fernanda Suárez Cadena',
+    clienteTelefono: '3102223344',
+    fechaCreacion: '2026-11-10T14:00:00-05:00',
   },
 ]
 
@@ -739,37 +771,58 @@ const mensajes: Mensaje[] = [
   },
 ]
 
-const noticias: Noticia[] = [
+// ─── Noticias (vigente se calcula una vez al cargar los mocks) ───
+type NoticiaSeed = Omit<Noticia, 'vigente'>
+const noticiasRaw: NoticiaSeed[] = [
   {
     id: 1,
     titulo: 'Promoción de noviembre',
     texto: '10% de descuento en cambio de pantallas para iPhone. Válido hasta el 30 de noviembre.',
-    vigenteHasta: '2026-11-30',
+    publicadaDesde: '2026-11-01T09:00:00-05:00',
+    vigenteHasta: '2026-11-30T23:59:59-05:00',
   },
   {
     id: 2,
     titulo: 'Nuevo horario de atención',
     texto: 'A partir del 1 de diciembre atendemos de lunes a sábado de 8:00 a 18:00.',
+    publicadaDesde: '2026-11-05T09:00:00-05:00',
   },
   {
     id: 3,
     titulo: 'Mantenimiento gratuito',
     texto:
       'Trae tu portátil y recibe limpieza interna sin costo durante la primera semana de diciembre.',
-    vigenteHasta: '2026-12-07',
+    publicadaDesde: '2026-11-10T09:00:00-05:00',
+    vigenteHasta: '2026-12-07T23:59:59-05:00',
   },
   {
     id: 4,
     titulo: 'Reparamos consolas',
     texto: 'Ahora reparamos mandos de Xbox, PlayStation y Nintendo Switch. Cotiza por WhatsApp.',
+    publicadaDesde: '2026-11-08T09:00:00-05:00',
   },
   {
     id: 5,
     titulo: 'Compra de accesorios',
     texto: 'Visita nuestra tienda aliada para cables, cabezales y controles originales.',
     enlace: 'https://example.com/tienda',
+    publicadaDesde: '2026-10-20T09:00:00-05:00',
+  },
+  {
+    // Deliberadamente vencida: sirve para ver la etiqueta "Vencida" en /taller/noticias.
+    id: 6,
+    titulo: 'Black Friday 2024',
+    texto: 'Promoción del año pasado, conservada como referencia histórica.',
+    publicadaDesde: '2024-11-01T09:00:00-05:00',
+    vigenteHasta: '2024-11-30T23:59:59-05:00',
   },
 ]
+
+const ahora = new Date()
+const noticias: Noticia[] = noticiasRaw.map((n) => ({
+  ...n,
+  vigente: !n.vigenteHasta || new Date(n.vigenteHasta) >= ahora,
+}))
 
 const enlacesTienda: EnlaceTienda[] = [
   {
@@ -854,32 +907,81 @@ const enlacesTienda: EnlaceTienda[] = [
   },
 ]
 
-const notificaciones: Notificacion[] = [
+const notificaciones: NotificacionSeed[] = [
+  // Cliente 1 (Andrés)
   {
     id: 1,
-    tipo: 'ORDEN',
+    usuarioId: 1,
+    tipo: 'ORDEN_ESTADO',
     titulo: 'Tu orden está en diagnóstico',
-    mensaje: 'RS-2026-0002 — Galaxy S22',
+    mensaje: 'RS-2026-0002 — IdeaPad 3',
     enlaceInterno: '/cliente/reparaciones/2',
     leida: false,
     fecha: '2026-11-13T14:00:00-05:00',
   },
   {
     id: 2,
-    tipo: 'COTIZACION',
-    titulo: 'Nueva cotización aprobada',
-    mensaje: 'Tu cotización fue aprobada y la orden está en proceso.',
-    enlaceInterno: '/cliente/reparaciones/4',
-    leida: true,
-    fecha: '2026-11-12T10:30:00-05:00',
+    usuarioId: 1,
+    tipo: 'ORDEN_ESTADO',
+    titulo: 'El taller espera tu aprobación',
+    mensaje: 'RS-2026-0003 — Switch OLED',
+    enlaceInterno: '/cliente/reparaciones/3',
+    leida: false,
+    fecha: '2026-11-13T08:00:00-05:00',
   },
   {
     id: 3,
-    tipo: 'PROMOCION',
-    titulo: '10% en cambio de pantallas iPhone',
-    mensaje: 'Promoción válida hasta el 30 de noviembre.',
-    leida: false,
+    usuarioId: 1,
+    tipo: 'NOTICIA',
+    titulo: 'Promoción de noviembre',
+    mensaje: '10% en cambio de pantallas para iPhone.',
+    enlaceInterno: '/cliente/inicio',
+    leida: true,
     fecha: '2026-11-01T09:00:00-05:00',
+  },
+  // Técnico (Luis Fernando)
+  {
+    id: 4,
+    usuarioId: 2,
+    tipo: 'MENSAJE_NUEVO',
+    titulo: 'Nuevo mensaje de María',
+    mensaje: '¿Ya está lista mi tablet?',
+    enlaceInterno: '/taller/chat',
+    leida: false,
+    fecha: '2026-11-16T09:15:00-05:00',
+  },
+  {
+    id: 5,
+    usuarioId: 2,
+    tipo: 'STOCK_BAJO',
+    titulo: 'Stock bajo: Fuente 19V 3.42A',
+    mensaje: 'Quedan 1 unidades (mínimo 3).',
+    enlaceInterno: '/taller/materiales',
+    leida: false,
+    fecha: '2026-11-15T18:00:00-05:00',
+  },
+  {
+    id: 6,
+    usuarioId: 2,
+    tipo: 'COTIZACION_REVISION',
+    titulo: 'Cotización pendiente de revisión',
+    mensaje: 'HP Pavilion 15 — No enciende',
+    // Nota: la sección 7 del contexto no lista /taller/cotizaciones explícitamente;
+    // se usa esa ruta para que la notificación sea accionable.
+    enlaceInterno: '/taller/cotizaciones',
+    leida: false,
+    fecha: '2026-11-14T08:00:00-05:00',
+  },
+  // Cliente 4 (María)
+  {
+    id: 7,
+    usuarioId: 4,
+    tipo: 'ORDEN_ESTADO',
+    titulo: 'Tu equipo está reparado',
+    mensaje: 'RS-2026-0005 — Pad 5',
+    enlaceInterno: '/cliente/reparaciones/5',
+    leida: false,
+    fecha: '2026-11-13T16:00:00-05:00',
   },
 ]
 
@@ -887,21 +989,27 @@ const servicios: ServicioCatalogo[] = [
   {
     id: 1,
     tipoDispositivo: 'CELULAR',
-    marca: 'Samsung',
-    modelo: 'Galaxy S22',
+    marca: 'Apple',
+    modelo: 'iPhone 13',
     problema: 'Cambio de pantalla',
     horasEstimadas: 3,
-    materiales: [{ materialId: 1, cantidad: 1 }],
+    materiales: [
+      { materialId: 1, nombre: 'Pantalla iPhone 13', cantidad: 1, costoUnitario: 480000 },
+    ],
+    costoMateriales: 480000,
     activo: true,
   },
   {
     id: 2,
-    tipoDispositivo: 'CELULAR',
-    marca: 'Apple',
-    modelo: 'iPhone 13',
+    tipoDispositivo: 'TABLET',
+    marca: 'Xiaomi',
+    modelo: 'Pad 5',
     problema: 'Cambio de batería',
     horasEstimadas: 2,
-    materiales: [{ materialId: 2, cantidad: 1 }],
+    materiales: [
+      { materialId: 2, nombre: 'Batería Xiaomi Pad 5', cantidad: 1, costoUnitario: 120000 },
+    ],
+    costoMateriales: 120000,
     activo: true,
   },
   {
@@ -911,7 +1019,8 @@ const servicios: ServicioCatalogo[] = [
     modelo: 'Pavilion 15',
     problema: 'Limpieza y pasta térmica',
     horasEstimadas: 2,
-    materiales: [{ materialId: 6, cantidad: 1 }],
+    materiales: [{ materialId: 6, nombre: 'Pasta térmica', cantidad: 1, costoUnitario: 25000 }],
+    costoMateriales: 25000,
     activo: true,
   },
   {
@@ -922,6 +1031,7 @@ const servicios: ServicioCatalogo[] = [
     problema: 'Cambio Joycon izquierdo',
     horasEstimadas: 1,
     materiales: [],
+    costoMateriales: 0,
     activo: true,
   },
   {
@@ -931,7 +1041,8 @@ const servicios: ServicioCatalogo[] = [
     modelo: 'Bravia 55"',
     problema: 'Reemplazo de fuente',
     horasEstimadas: 3,
-    materiales: [{ materialId: 3, cantidad: 1 }],
+    materiales: [{ materialId: 3, nombre: 'Fuente 19V 3.42A', cantidad: 1, costoUnitario: 80000 }],
+    costoMateriales: 80000,
     activo: true,
   },
 ]
@@ -942,7 +1053,7 @@ const configuracion: ConfiguracionTaller = {
   horasPorDia: 8,
   horaInicio: '08:00',
   horaFin: '18:00',
-  diasLaborales: ['LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO'],
+  diasLaborales: ['LUN', 'MAR', 'MIE', 'JUE', 'VIE', 'SAB'] as DiaLaboral[],
   telefonoWhatsapp: '573001234567',
   mensajeriaNombre: 'Mensajería Valledupar Express',
   mensajeriaWhatsapp: '573005556677',

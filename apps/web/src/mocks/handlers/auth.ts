@@ -4,6 +4,29 @@ import type { LoginResponse, Usuario } from '@/types'
 
 const TOKEN_TTL_SECONDS = 60 * 60 * 8 // 8 h
 
+// Recuperación de contraseña en 3 pasos.
+const CODE_TTL_MS = 15 * 60 * 1000 // 15 min
+const TEMPORAL_TOKEN_TTL_MS = 10 * 60 * 1000 // 10 min
+const REQUEST_THROTTLE_MS = 60 * 1000 // 60 s
+const MAX_ATTEMPTS = 5
+// En mocks, este código siempre sirve para facilitar las pruebas.
+const MASTER_CODE = '123456'
+
+interface RecoverState {
+  code: string
+  expiresAt: number
+  attempts: number
+  lastRequestAt: number
+}
+
+interface TemporalToken {
+  email: string
+  expiresAt: number
+}
+
+const recoverStates = new Map<string, RecoverState>()
+const temporalTokens = new Map<string, TemporalToken>()
+
 function body<T>(data: unknown): T {
   if (typeof data === 'string') {
     try {
@@ -35,7 +58,26 @@ function loginResponse(usuario: Usuario): LoginResponse {
   }
 }
 
-const recoverCodes = new Map<string, string>()
+function normalizarEmail(email: string): string {
+  return email.trim().toLowerCase()
+}
+
+function genCode(): string {
+  return String(Math.floor(100000 + Math.random() * 900000))
+}
+
+function genToken(): string {
+  const rand =
+    typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID()
+      : Math.random().toString(36).slice(2) + Date.now().toString(36)
+  return `tmp-${rand}`
+}
+
+// 8 a 64 caracteres, al menos una mayúscula y un número.
+function passwordValida(pwd: string): boolean {
+  return /^(?=.*[A-Z])(?=.*\d).{8,64}$/.test(pwd)
+}
 
 export const authRoutes: RouteDef[] = [
   {
@@ -171,12 +213,25 @@ export const authRoutes: RouteDef[] = [
     handler: (ctx) => {
       const payload = body<{ email?: string }>(ctx.data)
       if (!payload.email) throw new HttpError(400, 'Falta el correo')
-      // No se revela si existe o no.
-      if (db.usuarios.some((u) => u.email.toLowerCase() === payload.email!.toLowerCase())) {
-        const code = String(Math.floor(100000 + Math.random() * 900000))
-        recoverCodes.set(payload.email.toLowerCase(), code)
+      const email = normalizarEmail(payload.email)
+      const now = Date.now()
+      const prev = recoverStates.get(email)
+
+      // Throttle de 60 s: si aún no pasó, no se emite uno nuevo pero respondemos igual.
+      const shouldIssue = !prev || now - prev.lastRequestAt >= REQUEST_THROTTLE_MS
+      const user = db.usuarios.find((u) => u.email.toLowerCase() === email)
+
+      // Solo cuentas activas reciben código, pero la respuesta es la misma siempre.
+      if (shouldIssue && user && user.estado === 'ACTIVO') {
+        recoverStates.set(email, {
+          code: genCode(),
+          expiresAt: now + CODE_TTL_MS,
+          attempts: 0,
+          lastRequestAt: now,
+        })
       }
-      return ok({ message: 'Si el correo existe, recibirás un código de recuperación.' })
+
+      return ok({ mensaje: 'Si el correo está registrado, te enviamos un código de verificación.' })
     },
   },
   {
@@ -188,12 +243,32 @@ export const authRoutes: RouteDef[] = [
       if (!payload.email || !payload.codigo) {
         throw new HttpError(400, 'Faltan email o codigo')
       }
-      const expected = recoverCodes.get(payload.email.toLowerCase())
-      if (!expected || expected !== payload.codigo.trim()) {
+      const email = normalizarEmail(payload.email)
+      const codigo = payload.codigo.trim()
+      const state = recoverStates.get(email)
+
+      if (!state || Date.now() > state.expiresAt) {
+        recoverStates.delete(email)
         throw new HttpError(400, 'Código inválido o expirado')
       }
-      recoverCodes.delete(payload.email.toLowerCase())
-      return ok({ tokenTemporal: `tmp-${Date.now()}-${payload.email}` })
+
+      const valido = codigo === MASTER_CODE || codigo === state.code
+      if (!valido) {
+        state.attempts += 1
+        if (state.attempts >= MAX_ATTEMPTS) {
+          recoverStates.delete(email)
+        }
+        throw new HttpError(400, 'Código inválido o expirado')
+      }
+
+      // Código correcto: se consume y se emite el tokenTemporal (un solo uso).
+      recoverStates.delete(email)
+      const token = genToken()
+      temporalTokens.set(token, {
+        email,
+        expiresAt: Date.now() + TEMPORAL_TOKEN_TTL_MS,
+      })
+      return ok({ tokenTemporal: token })
     },
   },
   {
@@ -205,9 +280,25 @@ export const authRoutes: RouteDef[] = [
       if (!payload.tokenTemporal || !payload.nuevaPassword) {
         throw new HttpError(400, 'Faltan tokenTemporal o nuevaPassword')
       }
-      if (payload.nuevaPassword.length < 8) {
-        throw new HttpError(400, 'La contraseña debe tener al menos 8 caracteres')
+      if (!passwordValida(payload.nuevaPassword)) {
+        throw new HttpError(400, 'Contraseña inválida', [
+          'Debe tener entre 8 y 64 caracteres, al menos una mayúscula y un número',
+        ])
       }
+      const token = temporalTokens.get(payload.tokenTemporal)
+      if (!token || Date.now() > token.expiresAt) {
+        temporalTokens.delete(payload.tokenTemporal)
+        throw new HttpError(400, 'El permiso venció o ya se usó')
+      }
+      // El token se gasta al usarse.
+      temporalTokens.delete(payload.tokenTemporal)
+
+      const user = db.usuarios.find((u) => u.email.toLowerCase() === token.email)
+      if (!user) throw new HttpError(400, 'El permiso venció o ya se usó')
+      user.password = payload.nuevaPassword
+      // Al cambiar la contraseña se desbloquea la cuenta, si estaba bloqueada.
+      if (user.estado === 'BLOQUEADO') user.estado = 'ACTIVO'
+
       return noContent()
     },
   },
