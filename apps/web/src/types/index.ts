@@ -82,6 +82,7 @@ export interface TecnicoPendiente {
   email: string
   nombreTaller: string
   verificacion: Verificacion
+  motivoRechazo?: string
   certificadoUrl: string
   fechaCarga: string
 }

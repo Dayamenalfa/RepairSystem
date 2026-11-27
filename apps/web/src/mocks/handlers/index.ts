@@ -1,5 +1,6 @@
 import type { ApiError, Rol } from '@/types'
 import type { SeedUsuario } from '../seed'
+import { adminRoutes } from './admin'
 import { authRoutes } from './auth'
 import { calendarioRoutes } from './calendario'
 import { clientesRoutes } from './clientes'
@@ -60,6 +61,7 @@ export function noContent(): HandlerResult {
 }
 
 export const allRoutes: RouteDef[] = [
+  ...adminRoutes,
   ...archivosRoutes,
   ...authRoutes,
   ...calendarioRoutes,

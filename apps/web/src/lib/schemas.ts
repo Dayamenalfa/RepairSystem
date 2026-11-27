@@ -74,3 +74,12 @@ export const fotoSchema = z.object({
   descripcion: z.string().max(200, 'Máximo 200 caracteres'),
 })
 export type FotoFormValues = z.infer<typeof fotoSchema>
+
+export const rechazoTecnicoSchema = z.object({
+  motivo: z
+    .string()
+    .trim()
+    .min(5, 'Indica el motivo del rechazo (mínimo 5 caracteres)')
+    .max(300, 'Máximo 300 caracteres'),
+})
+export type RechazoTecnicoFormValues = z.infer<typeof rechazoTecnicoSchema>

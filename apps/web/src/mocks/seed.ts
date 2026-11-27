@@ -32,6 +32,7 @@ export interface SeedUsuario {
   nombreTaller?: string
   certificadoUrl?: string
   verificacion?: Verificacion
+  motivoRechazo?: string
   fechaCarga?: string
 }
 
