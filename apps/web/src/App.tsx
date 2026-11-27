@@ -18,6 +18,7 @@ import { ClienteReparacionesPage } from '@/pages/cliente/ClienteReparacionesPage
 import { ClienteReparacionDetallePage } from '@/pages/cliente/ClienteReparacionDetallePage'
 import { ClienteDispositivosPage } from '@/pages/cliente/ClienteDispositivosPage'
 import { ClienteNotificacionesPage } from '@/pages/cliente/ClienteNotificacionesPage'
+import { AdminTecnicosPage } from '@/pages/admin/AdminTecnicosPage'
 import { TecnicoInicioPage } from '@/pages/taller/TecnicoInicioPage'
 import { TecnicoReparacionesPage } from '@/pages/taller/TecnicoReparacionesPage'
 import { TecnicoReparacionDetallePage } from '@/pages/taller/TecnicoReparacionDetallePage'
@@ -117,10 +118,7 @@ export function App() {
 
         <Route element={<RequireRole rol="ADMIN" />}>
           <Route element={<AppShell />}>
-            <Route
-              path="/admin/tecnicos"
-              element={<PlaceholderPage title="Verificación de técnicos" hito="H8" />}
-            />
+            <Route path="/admin/tecnicos" element={<AdminTecnicosPage />} />
           </Route>
         </Route>
       </Routes>
