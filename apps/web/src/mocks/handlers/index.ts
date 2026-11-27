@@ -1,6 +1,12 @@
 import type { ApiError, Rol } from '@/types'
 import type { SeedUsuario } from '../seed'
 import { authRoutes } from './auth'
+import { archivosRoutes } from './archivos'
+import { dispositivosRoutes } from './dispositivos'
+import { noticiasRoutes } from './noticias'
+import { notificacionesRoutes } from './notificaciones'
+import { ordenesRoutes } from './ordenes'
+import { seguimientoRoutes } from './seguimiento'
 
 export interface HandlerContext {
   method: string
@@ -48,8 +54,14 @@ export function noContent(): HandlerResult {
   return { status: 204, body: null }
 }
 
-// Añade aquí los `...Routes` de cada módulo cuando llegue su hito.
-export const allRoutes: RouteDef[] = [...authRoutes]
+export const allRoutes: RouteDef[] = [
+  ...archivosRoutes,
+  ...authRoutes,
+  ...dispositivosRoutes,
+  ...noticiasRoutes,
+  ...notificacionesRoutes,
+  ...ordenesRoutes,
+  ...seguimientoRoutes,
+]
 
-// Para no importar `ApiError` sin usarlo en este archivo, expórtalo por conveniencia:
 export type { ApiError }
