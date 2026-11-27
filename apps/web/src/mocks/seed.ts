@@ -772,12 +772,13 @@ const mensajes: Mensaje[] = [
 ]
 
 // ─── Noticias (vigente se calcula una vez al cargar los mocks) ───
-type NoticiaSeed = Omit<Noticia, 'vigente'>
-const noticiasRaw: NoticiaSeed[] = [
+
+const noticiasRaw: Omit<Noticia, 'vigente' | 'nueva'>[] = [
   {
     id: 1,
     titulo: 'Promoción de noviembre',
     texto: '10% de descuento en cambio de pantallas para iPhone. Válido hasta el 30 de noviembre.',
+    tipo: 'PROMOCION',
     publicadaDesde: '2026-11-01T09:00:00-05:00',
     vigenteHasta: '2026-11-30T23:59:59-05:00',
   },
@@ -785,6 +786,7 @@ const noticiasRaw: NoticiaSeed[] = [
     id: 2,
     titulo: 'Nuevo horario de atención',
     texto: 'A partir del 1 de diciembre atendemos de lunes a sábado de 8:00 a 18:00.',
+    tipo: 'AVISO',
     publicadaDesde: '2026-11-05T09:00:00-05:00',
   },
   {
@@ -792,6 +794,7 @@ const noticiasRaw: NoticiaSeed[] = [
     titulo: 'Mantenimiento gratuito',
     texto:
       'Trae tu portátil y recibe limpieza interna sin costo durante la primera semana de diciembre.',
+    tipo: 'PROMOCION',
     publicadaDesde: '2026-11-10T09:00:00-05:00',
     vigenteHasta: '2026-12-07T23:59:59-05:00',
   },
@@ -799,29 +802,33 @@ const noticiasRaw: NoticiaSeed[] = [
     id: 4,
     titulo: 'Reparamos consolas',
     texto: 'Ahora reparamos mandos de Xbox, PlayStation y Nintendo Switch. Cotiza por WhatsApp.',
+    tipo: 'NOVEDAD',
     publicadaDesde: '2026-11-08T09:00:00-05:00',
   },
   {
     id: 5,
-    titulo: 'Compra de accesorios',
-    texto: 'Visita nuestra tienda aliada para cables, cabezales y controles originales.',
-    enlace: 'https://example.com/tienda',
+    titulo: 'Consejo: cuida tu batería',
+    texto:
+      'No dejes tu celular cargando toda la noche. Esto ayuda a prolongar la vida útil de la batería.',
+    tipo: 'CONSEJO',
     publicadaDesde: '2026-10-20T09:00:00-05:00',
   },
   {
-    // Deliberadamente vencida: sirve para ver la etiqueta "Vencida" en /taller/noticias.
     id: 6,
     titulo: 'Black Friday 2024',
     texto: 'Promoción del año pasado, conservada como referencia histórica.',
+    tipo: 'PROMOCION',
     publicadaDesde: '2024-11-01T09:00:00-05:00',
     vigenteHasta: '2024-11-30T23:59:59-05:00',
   },
 ]
 
 const ahora = new Date()
-const noticias: Noticia[] = noticiasRaw.map((n) => ({
+const noticias: Noticia[] = noticiasRaw.map((n, index) => ({
   ...n,
   vigente: !n.vigenteHasta || new Date(n.vigenteHasta) >= ahora,
+  // Hacemos que las primeras 3 estén "nuevas" para el cliente
+  nueva: index < 3,
 }))
 
 const enlacesTienda: EnlaceTienda[] = [

@@ -39,6 +39,7 @@ export type TipoNotificacion =
   | 'MENSAJE_NUEVO'
 export type CanalNotificacion = 'APP' | 'CORREO' | 'TELEGRAM'
 export type PeriodoEstadistica = 'SEMANA' | 'MES'
+export type TipoNoticia = 'PROMOCION' | 'NOVEDAD' | 'AVISO' | 'CONSEJO'
 
 // ─── Genéricos ────────────────────────────────────────────────────
 export interface Page<T> {
@@ -391,16 +392,19 @@ export interface Noticia {
   id: number
   titulo: string
   texto: string
+  tipo: TipoNoticia
   enlace?: string
   imagenUrl?: string
   publicadaDesde: string
   vigenteHasta?: string
   vigente: boolean
+  nueva: boolean
 }
 
 export interface NoticiaRequest {
   titulo: string
   texto: string
+  tipo?: TipoNoticia
   enlace?: string
   imagenUrl?: string
   vigenteHasta?: string

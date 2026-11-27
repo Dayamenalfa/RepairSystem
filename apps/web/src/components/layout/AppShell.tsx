@@ -101,7 +101,7 @@ function SidebarContent({
                   cn(
                     'flex items-center gap-3 border-l-2 px-6 py-3 text-body-sm focus-visible:outline-canvas',
                     isActive
-                      ? 'border-canvas bg-canvas/10 text-canvas'
+                      ? 'border-accent bg-accent/10 text-canvas'
                       : 'border-transparent text-canvas/80 hover:text-canvas',
                   )
                 }
