@@ -18,6 +18,10 @@ import { ClienteReparacionesPage } from '@/pages/cliente/ClienteReparacionesPage
 import { ClienteReparacionDetallePage } from '@/pages/cliente/ClienteReparacionDetallePage'
 import { ClienteDispositivosPage } from '@/pages/cliente/ClienteDispositivosPage'
 import { ClienteNotificacionesPage } from '@/pages/cliente/ClienteNotificacionesPage'
+import { TecnicoInicioPage } from '@/pages/taller/TecnicoInicioPage'
+import { TecnicoReparacionesPage } from '@/pages/taller/TecnicoReparacionesPage'
+import { TecnicoReparacionDetallePage } from '@/pages/taller/TecnicoReparacionDetallePage'
+import { TecnicoCalendarioPage } from '@/pages/taller/TecnicoCalendarioPage'
 
 export function App() {
   return (
@@ -71,22 +75,10 @@ export function App() {
 
         <Route element={<RequireRole rol="TECNICO" />}>
           <Route element={<AppShell />}>
-            <Route
-              path="/taller/inicio"
-              element={<PlaceholderPage title="Inicio — Taller" hito="H6" />}
-            />
-            <Route
-              path="/taller/reparaciones"
-              element={<PlaceholderPage title="Reparaciones" hito="H6" />}
-            />
-            <Route
-              path="/taller/reparaciones/:id"
-              element={<PlaceholderPage title="Detalle de reparación" hito="H6" />}
-            />
-            <Route
-              path="/taller/calendario"
-              element={<PlaceholderPage title="Calendario" hito="H6" />}
-            />
+            <Route path="/taller/inicio" element={<TecnicoInicioPage />} />
+            <Route path="/taller/reparaciones" element={<TecnicoReparacionesPage />} />
+            <Route path="/taller/reparaciones/:id" element={<TecnicoReparacionDetallePage />} />
+            <Route path="/taller/calendario" element={<TecnicoCalendarioPage />} />
             <Route
               path="/taller/chat"
               element={<PlaceholderPage title="Chat con clientes" hito="H7" />}

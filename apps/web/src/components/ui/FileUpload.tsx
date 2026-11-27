@@ -64,7 +64,9 @@ export function FileUpload({
         ) : (
           <>
             <p className="text-body-sm text-carbon">Haz clic para seleccionar un archivo</p>
-            <p className="text-xs text-ash">PDF, JPG o PNG · máximo {maxSizeMB} MB</p>
+            <p className="text-xs text-ash">
+              {accept.includes('pdf') ? 'PDF, JPG o PNG' : 'JPG o PNG'} · máximo {maxSizeMB} MB
+            </p>
           </>
         )}
         <input id={inputId} type="file" accept={accept} onChange={handleFile} className="sr-only" />
