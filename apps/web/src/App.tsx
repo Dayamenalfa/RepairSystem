@@ -4,7 +4,7 @@ import { AppShell } from '@/components/layout/AppShell'
 import { PublicLayout } from '@/components/layout/PublicLayout'
 import { HomePage } from '@/pages/HomePage'
 import { PrivacyPage } from '@/pages/PrivacyPage'
-import { PlaceholderPage } from '@/pages/PlaceholderPage'
+import { NotFoundPage } from '@/pages/NotFoundPage'
 import { UiKitPage } from '@/pages/UiKitPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { RegisterClientePage } from '@/pages/auth/RegisterClientePage'
@@ -55,7 +55,7 @@ export function App() {
 
           {/* 👇 Reemplazado el placeholder de seguimiento */}
           <Route path="/seguimiento/:codigo" element={<SeguimientoPage />} />
-          <Route path="*" element={<PlaceholderPage title="Página no encontrada" hito="—" />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
 
         <Route element={<RequireRole rol="CLIENTE" />}>

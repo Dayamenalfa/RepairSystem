@@ -35,9 +35,9 @@ export function NoticiaCard({ noticia, onClick, className }: Props) {
       </div>
 
       <div className="flex flex-1 flex-col p-5">
-        <h3 className="text-body font-bold text-carbon mb-2 group-hover:text-accent transition-colors">
+        <h2 className="text-body font-bold text-carbon mb-2 group-hover:text-accent transition-colors">
           {noticia.titulo}
-        </h3>
+        </h2>
         <p className="text-body-sm text-ash whitespace-pre-line flex-1">{noticia.texto}</p>
 
         {noticia.enlace && (

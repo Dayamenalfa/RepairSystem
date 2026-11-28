@@ -24,27 +24,19 @@ El **backend** es Spring Boot + PostgreSQL (lo hace otra parte del equipo). El f
 
 ## 2. Repositorio y qué existe ya
 
-Monorepo. Trabaja solo en `apps/web/`. Archivos que **ya existen** (no recrear; solo modificar cuando el hito lo indique):
+Monorepo. Trabaja solo en `apps/web/`. **Estado actual (noviembre 2026): los hitos H0–H9 están hechos.** Estructura vigente de `apps/web/src/` (no recrear nada de esto; solo modificar lo necesario):
 
 ```
-apps/web/
-├── index.html
-├── package.json            (no editar a mano; instalar con npm -w apps/web)
-├── tsconfig.json           (alias @/* → src/*)
-├── vite.config.ts          (alias @, proxy /api → http://localhost:8080)
-├── postcss.config.js
-├── tailwind.config.ts      (tokens de diseño; fuente de verdad)
-└── src/
-    ├── main.tsx            (QueryClientProvider)
-    ├── App.tsx             (BrowserRouter con una ruta "/")
-    ├── vite-env.d.ts
-    ├── styles/globals.css
-    ├── lib/http.ts         (instancia de Axios, baseURL '/api')
-    ├── types/index.ts      (solo HealthStatus por ahora)
-    ├── services/healthService.ts
-    ├── hooks/useHealth.ts
-    ├── pages/HomePage.tsx
-    └── components/{ui,layout}/.gitkeep
+src/
+├── main.tsx · App.tsx                 (todas las rutas por rol; "*" → NotFoundPage)
+├── lib/                               (http.ts, cn.ts, formatters, catalogos.ts, schemas de Zod en lib/schemas/)
+├── types/index.ts                     (tipos del contrato; espejo exacto de los DTO del backend)
+├── contexts/AuthContext.tsx           (sesión, homeRouteForRole)
+├── services/                          (un archivo por módulo: ordenes, cotizaciones, materiales, servicios, noticias, tienda, domicilios, chat, estadisticas…)
+├── hooks/                             (TanStack Query v5: useOrdenes, useCotizaciones, useEstadisticas…)
+├── components/{ui,layout,chat,estadisticas,taller,noticias,…}
+├── pages/{auth,cliente,taller,admin}  (+ HomePage, PrivacyPage, SeguimientoPage, NotFoundPage, UiKitPage)
+└── mocks/{db.ts,seed.ts,mockAdapter.ts,agenda.ts,handlers/*}
 ```
 
 Comandos (desde la raíz del repo): `npm run dev:web` (servidor en :5173), `npm run lint`, `npm run typecheck`, `npm run build`, `npm run format`.
@@ -374,6 +366,8 @@ Menú lateral (`AppShell`) distinto por rol, con cabecera (nombre, campana de no
 | **H8** | Técnico III: estadísticas, reseñas, admin de certificados | |
 | **H9** | Pulido: responsive, accesibilidad, estados de carga/vacío/error, textos, limpieza de `console.log`, README del frontend | 🔔 **REVISIÓN 5 (final)** |
 
+**Estado:** H0–H9 terminados y fusionados en `develop` (H9 = auditoría de accesibilidad con axe-core en 0 violaciones, página 404 propia, comparación de rutas/tipos/enums contra el backend sin diferencias). Lo único pendiente es **probar contra el backend real** (`VITE_USE_MOCKS=false`) y los ajustes que salgan de esa prueba.
+
 Al terminar cada hito: commit con formato `tipo(alcance): descripción` en una rama `feature/frontend-hN-nombre`.
 
 ## 10. Reporte de revisión (lo que la IA debe pedir al usuario en cada 🔔)
@@ -418,3 +412,33 @@ Salieron de la REVISIÓN 2 (H3) y deben repetirse en cada hito, sin que Claude t
 - **Enlaces a `/privacidad`:** abren sin hacer perder lo que la persona ya escribió en el formulario.
 - **Mensajes de error:** se muestran en español y tal como llegan en `message` y `details` del `ApiError`.
 - **Fotos:** el `url` de cada foto es relativo a la API; se usa como `${import.meta.env.VITE_API_URL ?? ''}${foto.url}`.
+
+## 13. Estado final y guía para continuar (H9)
+
+**Pantallas por rol (rutas en `App.tsx`)**
+- Público: `/`, `/login`, `/registro`, `/registro-tecnico`, `/recuperar-password`, `/privacidad`, `/seguimiento/:codigo`, `*` (404).
+- Cliente (`/cliente/…`): inicio, reparaciones (+detalle), dispositivos, cotizar, domicilio, tienda, chat, notificaciones, perfil.
+- Técnico (`/taller/…`): inicio, reparaciones (+detalle), calendario, chat, noticias, materiales, servicios, cotizaciones, tienda, configuración, domicilios, estadísticas, reseñas, notificaciones.
+- Admin: `/admin/tecnicos` (aprobar/rechazar técnicos pendientes).
+
+**Mocks.** Los usuarios de demostración (`cliente@demo.com`, `tecnico@demo.com`, `admin@demo.com`, `maria@example.com`, `nuevo.tecnico@example.com` pendiente de aprobación; contraseña `Demo1234`) existen **solo** en los mocks. Con el backend real el admin sale de `ADMIN_EMAIL`/`ADMIN_PASSWORD` y los técnicos nuevos necesitan aprobación del admin. Para agregar un endpoint al mock: crear/editar un archivo en `mocks/handlers/` con `RouteDef {method, path, roles, handler}`, usar `ok/created/noContent/HttpError` y registrarlo en `handlers/index.ts` (`allRoutes`). La base en memoria se reinicia al recargar la página.
+
+**Convenciones que ya se aplican (mantenerlas)**
+- Alias `@/`; solo tokens Tailwind (`bg-canvas`, `bg-fog`, `text-carbon`, `text-ash`, `border-concrete`, `accent`); estilo austero (sin esquinas redondeadas ni sombras). Tamaños de fuente permitidos: `xs, body-sm, body, heading, display-sm, display`.
+- TanStack Query v5 en forma de objeto (`isPending`, `placeholderData: keepPreviousData`). Una sola instancia de Axios (`lib/http.ts`).
+- Formularios con React Hook Form + Zod 4; los números se escriben como texto (helper `numeroTexto`) y se convierten al enviar. Siempre dar `defaultValues` si se usa `watch` antes del `reset`.
+- `cn()` no incluye tailwind-merge: para sobrescribir una clase usar el modificador `!`.
+- Dos botones `type="button"` y `type="submit"` en la misma posición necesitan `key` distinta (si no React reutiliza el nodo y se envía el formulario antes de tiempo).
+- Gráficas (recharts): paleta de 2 series teal `#0d9488` + naranja `#C2410C` (validada con CVD), barras delgadas, leyenda y tooltip, botón «Ver como tabla», sin doble eje, `isAnimationActive={false}`.
+
+**Accesibilidad (aplicar siempre)**
+- Cada página va dentro de un único `<main>` (lo pone `PublicLayout` o `AppShell`; las páginas no deben crear otro).
+- Los `<nav>` llevan `aria-label`. Un enlace con texto visible no debe tener un `aria-label` que no lo contenga (la campana de notificaciones incluye el contador: «Notificaciones, 3 sin leer»).
+- Los títulos no saltan niveles: tras el `<h1>` van `<h2>` (títulos de tarjeta y `EmptyState`). El título de `Alert` es un `<p>` en negrita.
+- `ProgressBar` siempre con nombre accesible (prop `label`). No usar `opacity-*` sobre texto gris (contraste mínimo 4.5:1).
+
+**Cómo probar antes de entregar**
+`npm run lint` · `npm run typecheck` · `npm run build` y, con el servidor de desarrollo, revisar a 375 px y 1280 px sin desbordes. Auditoría opcional: ejecutar axe-core (`@axe-core/playwright` o el script de axe) sobre cada ruta; el objetivo es 0 violaciones.
+
+**Pendiente / ideas**
+Probar con el backend real (`VITE_USE_MOCKS=false`, `VITE_API_URL` apuntando a la API) y corregir lo que difiera; pruebas automáticas del frontend; correos con Brevo; monitor de disponibilidad (UptimeRobot) el día de la presentación.

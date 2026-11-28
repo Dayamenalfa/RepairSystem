@@ -75,9 +75,9 @@ export function ClienteDispositivosPage() {
                     </button>
                   </div>
                 </div>
-                <h3 className="text-body font-bold text-carbon">
+                <h2 className="text-body font-bold text-carbon">
                   {d.marca} {d.modelo}
-                </h3>
+                </h2>
                 {d.serial && (
                   <p className="text-body-sm text-ash mt-1 font-mono">S/N: {d.serial}</p>
                 )}

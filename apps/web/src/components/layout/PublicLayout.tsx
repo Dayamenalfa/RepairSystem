@@ -10,7 +10,10 @@ export function PublicLayout() {
           <Link to="/" className="text-body font-bold text-carbon whitespace-nowrap">
             RepairSystem
           </Link>
-          <nav className="flex items-center gap-3 text-xs sm:gap-4 sm:text-body-sm">
+          <nav
+            aria-label="Navegación principal"
+            className="flex items-center gap-3 text-xs sm:gap-4 sm:text-body-sm"
+          >
             {usuario ? (
               <Link
                 to={homeRouteForRole(usuario.rol)}
@@ -31,13 +34,13 @@ export function PublicLayout() {
           </nav>
         </div>
       </header>
-      <div className="flex-1">
+      <main className="flex-1">
         <Outlet />
-      </div>
+      </main>
       <footer className="border-t border-concrete bg-carbon text-canvas">
         <div className="mx-auto flex max-w-page flex-wrap items-center justify-between gap-4 px-6 py-6 text-body-sm">
           <p>© {new Date().getFullYear()} RepairSystem · Valledupar, Colombia</p>
-          <nav className="flex gap-4">
+          <nav aria-label="Enlaces del pie de página" className="flex gap-4">
             <Link to="/privacidad" className="hover:underline focus-visible:outline-canvas">
               Privacidad
             </Link>

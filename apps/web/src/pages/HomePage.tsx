@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 
 export function HomePage() {
   return (
-    <main className="mx-auto flex max-w-page flex-col items-center px-6 py-hero text-center">
+    <div className="mx-auto flex max-w-page flex-col items-center px-6 py-hero text-center">
       <h1 className="text-display-sm text-carbon md:text-display">RepairSystem</h1>
       <p className="mt-6 max-w-2xl text-body text-ash">
         Reparamos tus dispositivos electrónicos con diagnóstico transparente, comunicación directa
@@ -29,6 +29,6 @@ export function HomePage() {
           Consultar mi reparación
         </Link>
       </div>
-    </main>
+    </div>
   )
 }

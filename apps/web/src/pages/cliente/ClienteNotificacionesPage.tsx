@@ -38,13 +38,13 @@ export function ClienteNotificacionesPage() {
           {data.content.map((n) => (
             <Card
               key={n.id}
-              className={`p-4 cursor-pointer hover:border-carbon transition-colors ${n.leida ? 'bg-canvas opacity-70' : 'bg-fog border-l-4 border-l-carbon'}`}
+              className={`p-4 cursor-pointer hover:border-carbon transition-colors ${n.leida ? 'bg-canvas' : 'bg-fog border-l-4 border-l-carbon'}`}
               onClick={() => handleNotiClick(n.id, n.enlaceInterno, n.leida)}
             >
               <div className="flex justify-between items-start mb-1 gap-4">
-                <h3 className={`text-body-sm ${n.leida ? 'font-normal' : 'font-bold'} text-carbon`}>
+                <h2 className={`text-body-sm ${n.leida ? 'font-normal' : 'font-bold'} text-carbon`}>
                   {n.titulo}
-                </h3>
+                </h2>
                 <span className="text-xs text-ash whitespace-nowrap">
                   {formatFechaHora(n.fecha)}
                 </span>

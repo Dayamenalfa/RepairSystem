@@ -194,7 +194,6 @@ export function TecnicoCalendarioPage() {
                             'block border border-concrete border-l-4 bg-canvas p-2 hover:border-carbon',
                             BORDE[e.prioridad],
                           )}
-                          aria-label={`${e.titulo}, ${e.clienteNombre}, prioridad ${e.prioridad.toLowerCase()}`}
                         >
                           <p className="truncate text-xs font-bold text-carbon">{e.titulo}</p>
                           {vista === 'SEMANA' && (

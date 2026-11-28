@@ -1,6 +1,6 @@
 export function PrivacyPage() {
   return (
-    <main className="mx-auto max-w-page px-6 py-section">
+    <div className="mx-auto max-w-page px-6 py-section">
       <h1 className="text-display-sm text-carbon md:text-display">
         Política de Tratamiento de Datos
       </h1>
@@ -47,6 +47,6 @@ export function PrivacyPage() {
           </p>
         </section>
       </div>
-    </main>
+    </div>
   )
 }
