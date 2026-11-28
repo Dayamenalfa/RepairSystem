@@ -4,6 +4,15 @@ import type { CompraMaterial, CompraRequest, Material, MaterialRequest, Page } f
 
 const sinTildes = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
+// Historial de compras del taller (alimenta los gastos de Estadísticas). Se reinicia al recargar.
+const haceDias = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString()
+export const compras: CompraMaterial[] = [
+  { id: 9001, materialId: 1, cantidad: 2, costoTotal: 960000, fecha: haceDias(21) },
+  { id: 9002, materialId: 3, cantidad: 3, costoTotal: 240000, fecha: haceDias(14) },
+  { id: 9003, materialId: 2, cantidad: 4, costoTotal: 480000, fecha: haceDias(6) },
+  { id: 9004, materialId: 5, cantidad: 2, costoTotal: 320000, fecha: haceDias(2) },
+]
+
 function body<T>(data: unknown): T {
   return (typeof data === 'string' ? JSON.parse(data) : data) as T
 }
@@ -104,6 +113,7 @@ export const materialesRoutes: RouteDef[] = [
         costoTotal: d.costoTotal,
         fecha: new Date().toISOString(),
       }
+      compras.push(compra)
       return created(compra)
     },
   },

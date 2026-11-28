@@ -29,7 +29,7 @@ export function TecnicoInicioPage() {
         {
           n: resumen.cotizacionesPorRevisar,
           texto: 'cotizaciones por revisar',
-          to: '/taller/servicios',
+          to: '/taller/cotizaciones',
         },
         { n: resumen.mensajesSinLeer, texto: 'mensajes sin leer', to: '/taller/chat' },
       ].filter((a) => a.n > 0)

@@ -36,6 +36,8 @@ import { TecnicoCotizacionesPage } from '@/pages/taller/TecnicoCotizacionesPage'
 import { TecnicoTiendaPage } from '@/pages/taller/TecnicoTiendaPage'
 import { TecnicoConfiguracionPage } from '@/pages/taller/TecnicoConfiguracionPage'
 import { TecnicoDomiciliosPage } from '@/pages/taller/TecnicoDomiciliosPage'
+import { TecnicoEstadisticasPage } from '@/pages/taller/TecnicoEstadisticasPage'
+import { TecnicoResenasPage } from '@/pages/taller/TecnicoResenasPage'
 
 export function App() {
   return (
@@ -87,11 +89,8 @@ export function App() {
             <Route path="/taller/tienda" element={<TecnicoTiendaPage />} />
             <Route path="/taller/configuracion" element={<TecnicoConfiguracionPage />} />
             <Route path="/taller/domicilios" element={<TecnicoDomiciliosPage />} />
-            <Route
-              path="/taller/estadisticas"
-              element={<PlaceholderPage title="Estadísticas" hito="H8" />}
-            />
-            <Route path="/taller/resenas" element={<PlaceholderPage title="Reseñas" hito="H8" />} />
+            <Route path="/taller/estadisticas" element={<TecnicoEstadisticasPage />} />
+            <Route path="/taller/resenas" element={<TecnicoResenasPage />} />
             <Route path="/taller/notificaciones" element={<ClienteNotificacionesPage />} />
           </Route>
         </Route>
