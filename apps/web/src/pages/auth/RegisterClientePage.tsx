@@ -3,19 +3,23 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import * as z from 'zod'
-import { isAxiosError } from 'axios'
 import { useAuth } from '@/contexts/AuthContext'
 import { Alert, Button, Checkbox, Field, Input } from '@/components/ui'
-import { http, TOKEN_STORAGE_KEY } from '@/lib/http'
-import type { LoginResponse } from '@/types'
+import { http } from '@/lib/http'
+import { mensajeError } from '@/lib/errores'
 
 const registerSchema = z.object({
   nombres: z.string().min(2, 'Ingresa tus nombres'),
   apellidos: z.string().min(2, 'Ingresa tus apellidos'),
-  documento: z.string().min(6, 'Documento inválido'),
+  documento: z.string().regex(/^\d{6,12}$/, 'El documento debe tener entre 6 y 12 dígitos'),
   email: z.email('Ingresa un correo válido'),
-  telefono: z.string().min(7, 'Teléfono inválido'),
-  password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres'),
+  telefono: z.string().regex(/^\d{7,15}$/, 'El teléfono debe tener entre 7 y 15 dígitos'),
+  password: z
+    .string()
+    .regex(
+      /^(?=.*[A-Z])(?=.*\d).{8,64}$/,
+      'Entre 8 y 64 caracteres, con una mayúscula y un número',
+    ),
   aceptaTratamientoDatos: z
     .boolean()
     .refine((val) => val === true, 'Debes aceptar el tratamiento de datos'),
@@ -40,16 +44,11 @@ export function RegisterClientePage() {
   const onSubmit = async (data: RegisterForm) => {
     try {
       setApiError(null)
-      const res = await http.post<LoginResponse>('/auth/registro-cliente', data)
-      localStorage.setItem(TOKEN_STORAGE_KEY, res.data.token)
+      await http.post('/auth/registro-cliente', data)
       await login(data.email, data.password)
       navigate('/cliente/inicio', { replace: true })
     } catch (error) {
-      if (isAxiosError(error) && error.response?.data?.message) {
-        setApiError(error.response.data.message)
-      } else {
-        setApiError('Error al crear la cuenta. Intenta de nuevo.')
-      }
+      setApiError(mensajeError(error, 'Error al crear la cuenta. Intenta de nuevo.'))
     }
   }
 
@@ -122,7 +121,7 @@ export function RegisterClientePage() {
         <Field
           label="Contraseña"
           htmlFor="password"
-          hint="Mínimo 8 caracteres."
+          hint="Entre 8 y 64 caracteres, con una mayúscula y un número."
           error={errors.password?.message}
         >
           <Input
