@@ -45,9 +45,9 @@ export function ClienteReparacionesPage() {
                     <span className="font-mono text-xs text-ash">{o.codigoSeguimiento}</span>
                     <OrderStatusBadge estado={o.estado} />
                   </div>
-                  <h3 className="text-body font-bold text-carbon truncate">
+                  <h2 className="text-body font-bold text-carbon truncate">
                     {o.dispositivo.marca} {o.dispositivo.modelo}
-                  </h3>
+                  </h2>
                   <p className="text-body-sm text-ash truncate">{o.fallaReportada}</p>
                 </div>
                 <div className="sm:text-right shrink-0">

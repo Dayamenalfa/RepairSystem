@@ -197,7 +197,7 @@ export function AppShell() {
               <Link
                 to={notificationsLink}
                 className="relative text-carbon hover:text-ash" // 👈 Añadido 'relative'
-                aria-label="Notificaciones"
+                aria-label={noLeidas ? `Notificaciones, ${noLeidas} sin leer` : 'Notificaciones'}
               >
                 <Bell size={20} />
                 {/* 👇 BADGE DEL CONTADOR */}

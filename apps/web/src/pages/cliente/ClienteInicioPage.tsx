@@ -79,9 +79,9 @@ export function ClienteInicioPage() {
                       <span className="font-mono text-xs text-ash">{o.codigoSeguimiento}</span>
                       <OrderStatusBadge estado={o.estado} />
                     </div>
-                    <h3 className="text-body font-bold text-carbon">
+                    <h2 className="text-body font-bold text-carbon">
                       {o.dispositivo.marca} {o.dispositivo.modelo}
-                    </h3>
+                    </h2>
                     <p className="text-body-sm text-ash mt-1 line-clamp-2">{o.fallaReportada}</p>
                   </div>
                   <div className="mt-4 pt-4 border-t border-concrete text-body-sm">

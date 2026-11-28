@@ -40,7 +40,7 @@ export function Alert({ variant = 'info', title, children, onClose, className }:
     >
       <div className="mt-0.5 shrink-0">{styles.icon}</div>
       <div className="flex-1">
-        {title && <h4 className="text-body-sm font-bold">{title}</h4>}
+        {title && <p className="text-body-sm font-bold">{title}</p>}
         <div className={cn('text-body-sm', title && 'mt-1')}>{children}</div>
       </div>
       {onClose && (
