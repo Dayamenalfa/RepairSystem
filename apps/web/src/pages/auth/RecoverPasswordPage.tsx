@@ -11,7 +11,12 @@ const emailSchema = z.object({ email: z.email('Correo inválido') })
 const codeSchema = z.object({ codigo: z.string().length(6, 'El código debe tener 6 dígitos') })
 const resetSchema = z
   .object({
-    password: z.string().min(8, 'Mínimo 8 caracteres'),
+    password: z
+      .string()
+      .regex(
+        /^(?=.*[A-Z])(?=.*\d).{8,64}$/,
+        'Entre 8 y 64 caracteres, con una mayúscula y un número',
+      ),
     confirmPassword: z.string().min(8, 'Mínimo 8 caracteres'),
   })
   .refine((data) => data.password === data.confirmPassword, {
