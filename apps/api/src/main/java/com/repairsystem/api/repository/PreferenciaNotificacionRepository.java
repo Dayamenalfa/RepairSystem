@@ -17,4 +17,8 @@ public interface PreferenciaNotificacionRepository
     /** Quienes apagaron un canal. Quien nunca configuró nada no aparece: usa los valores por defecto. */
     @Query("select p.id.usuarioId from PreferenciaNotificacion p where p.id.canal = :canal and p.activo = false")
     List<Long> usuariosConCanalInactivo(@Param("canal") CanalNotificacion canal);
+
+    /** Quienes encendieron un canal (CORREO o TELEGRAM). Es poca gente, así que se trae completa. */
+    @Query("select p from PreferenciaNotificacion p where p.id.canal = :canal and p.activo = true")
+    List<PreferenciaNotificacion> activasDelCanal(@Param("canal") CanalNotificacion canal);
 }
