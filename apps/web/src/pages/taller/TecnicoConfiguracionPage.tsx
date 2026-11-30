@@ -28,6 +28,7 @@ const aFormulario = (c: ConfiguracionTaller): ConfiguracionFormValues => ({
   telefonoWhatsapp: c.telefonoWhatsapp ?? '',
   mensajeriaNombre: c.mensajeriaNombre ?? '',
   mensajeriaWhatsapp: c.mensajeriaWhatsapp ?? '',
+  direccionTaller: c.direccionTaller ?? '',
   garantiaDiasPorDefecto: String(c.garantiaDiasPorDefecto),
 })
 
@@ -60,6 +61,7 @@ export function TecnicoConfiguracionPage() {
         telefonoWhatsapp: v.telefonoWhatsapp.trim() || undefined,
         mensajeriaNombre: v.mensajeriaNombre.trim() || undefined,
         mensajeriaWhatsapp: v.mensajeriaWhatsapp.trim() || undefined,
+        direccionTaller: v.direccionTaller.trim() || undefined,
         garantiaDiasPorDefecto: Number(v.garantiaDiasPorDefecto),
       },
       { onSuccess: () => setGuardado(true) },
@@ -200,6 +202,14 @@ export function TecnicoConfiguracionPage() {
               error={errors.telefonoWhatsapp?.message}
             >
               <Input id="cf-wa" inputMode="tel" {...register('telefonoWhatsapp')} />
+            </Field>
+            <Field
+              label="Dirección del taller"
+              htmlFor="cf-dir"
+              hint="Va en el mensaje de WhatsApp: la mensajería la usa para saber a dónde llevar o de dónde recoger el equipo."
+              error={errors.direccionTaller?.message}
+            >
+              <Input id="cf-dir" autoComplete="street-address" {...register('direccionTaller')} />
             </Field>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field

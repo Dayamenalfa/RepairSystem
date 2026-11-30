@@ -490,6 +490,7 @@ export interface ConfiguracionTaller {
   telefonoWhatsapp?: string
   mensajeriaNombre?: string
   mensajeriaWhatsapp?: string
+  direccionTaller?: string
   garantiaDiasPorDefecto: number
 }
 

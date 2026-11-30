@@ -60,7 +60,7 @@ class ConfiguracionServiceTest {
 
     private static ConfiguracionRequest peticion(String inicio, String fin, String horasPorDia, List<String> dias) {
         return new ConfiguracionRequest(new BigDecimal("35000"), new BigDecimal("15"), new BigDecimal(horasPorDia),
-                inicio, fin, dias, "3001234567", " Servi Flash ", "", 45);
+                inicio, fin, dias, "3001234567", " Servi Flash ", "", "  Carrera 9 # 12-34  ", 45);
     }
 
     @Test
@@ -119,6 +119,7 @@ class ConfiguracionServiceTest {
         assertEquals("07:30", r.horaInicio());
         assertEquals("Servi Flash", r.mensajeriaNombre());
         assertNull(r.mensajeriaWhatsapp());
+        assertEquals("Carrera 9 # 12-34", r.direccionTaller());
         assertEquals(45, r.garantiaDiasPorDefecto());
         assertEquals(0, new BigDecimal("35000").compareTo(c.getTarifaHora()));
         assertEquals(0, new BigDecimal("15").compareTo(c.getMargenPorcentaje()));

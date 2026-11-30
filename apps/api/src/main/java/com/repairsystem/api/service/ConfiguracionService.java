@@ -53,7 +53,8 @@ public class ConfiguracionService {
 
     @Transactional
     public ConfiguracionResponse actualizar(AuthenticatedUser usuario, ConfiguracionRequest r) {
-        ConfiguracionTaller c = deTecnico(tecnicoDe(usuario));
+        Tecnico tecnico = tecnicoDe(usuario);
+        ConfiguracionTaller c = deTecnico(tecnico);
 
         LocalTime inicio = LocalTime.parse(r.horaInicio());
         LocalTime fin = LocalTime.parse(r.horaFin());
@@ -78,6 +79,8 @@ public class ConfiguracionService {
         c.setTelefonoWhatsapp(vacioANulo(r.telefonoWhatsapp()));
         c.setMensajeriaNombre(vacioANulo(r.mensajeriaNombre()));
         c.setMensajeriaWhatsapp(vacioANulo(r.mensajeriaWhatsapp()));
+        // La dirección vive en el perfil del técnico; el mensaje de domicilios la usa como destino o punto de recogida.
+        tecnico.setDireccionTaller(vacioANulo(r.direccionTaller()));
         c.setGarantiaDiasPorDefecto(r.garantiaDiasPorDefecto());
         return ConfiguracionResponse.completa(configuraciones.save(c));
     }

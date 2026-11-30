@@ -182,6 +182,7 @@ export const configuracionSchema = z
     telefonoWhatsapp: telefono,
     mensajeriaNombre: z.string().max(80, 'Máximo 80 caracteres'),
     mensajeriaWhatsapp: telefono,
+    direccionTaller: z.string().max(200, 'Máximo 200 caracteres'),
     garantiaDiasPorDefecto: numeroTexto({ min: 0, max: 365, entero: true, requerido: true }),
   })
   .superRefine((v, ctx) => {

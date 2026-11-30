@@ -86,7 +86,12 @@ export const domiciliosRoutes: RouteDef[] = [
       const texto = [
         `Hola, soy ${user.nombres} ${user.apellidos} (${user.telefono ?? 'sin teléfono'}).`,
         `Solicito ${data.tipo === 'RECOGIDA' ? 'una recogida' : 'una entrega'} del equipo: ${equipo}${codigo ? ` (orden ${codigo})` : ''}.`,
-        `Dirección: ${data.direccion.trim()}${data.barrio ? `, ${data.barrio}` : ''}.`,
+        data.tipo === 'RECOGIDA'
+          ? `Recoger en: ${data.direccion.trim()}${data.barrio ? `, ${data.barrio}` : ''}.`
+          : `Entregar en: ${data.direccion.trim()}${data.barrio ? `, ${data.barrio}` : ''}.`,
+        db.configuracion.direccionTaller
+          ? `${data.tipo === 'RECOGIDA' ? 'Llevar al taller' : 'Recoger en el taller'}: ${db.configuracion.direccionTaller}.`
+          : '',
         data.referencias ? `Referencias: ${data.referencias}.` : '',
         data.fechaPreferida
           ? `Fecha: ${data.fechaPreferida}${data.ventanaHoraria ? `, ${data.ventanaHoraria}` : ''}.`
