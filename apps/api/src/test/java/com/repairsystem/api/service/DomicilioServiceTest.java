@@ -57,6 +57,7 @@ class DomicilioServiceTest {
         Tecnico t = new Tecnico();
         t.setId(1L);
         t.setVerificacion(Verificacion.APROBADO);
+        t.setDireccionTaller("Carrera 9 # 12-34");
         when(tecnicos.findFirstByVerificacionOrderByIdAsc(Verificacion.APROBADO)).thenReturn(Optional.of(t));
         config.setTecnico(t);
         config.setTarifaHora(BigDecimal.ZERO);
@@ -124,6 +125,26 @@ class DomicilioServiceTest {
         assertTrue(r.whatsappUrl().contains("Solicito%20una%20recogida"));
         assertTrue(r.whatsappUrl().contains("Solicitud%20%239"));
         assertEquals("Carlos Demo", r.clienteNombre());
+    }
+
+    @Test
+    void laRecogidaIndicaDondeRecogerYAdondeLlevarElEquipo() {
+        var r = servicio.crear(clienteUsuario, pedido(TipoDomicilio.RECOGIDA, null));
+
+        String mensaje = java.net.URLDecoder.decode(r.whatsappUrl().replace("%20", "+"), java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(mensaje.contains("Recoger en: Calle 15 # 10-20"));
+        assertTrue(mensaje.contains("Llevar al taller: Carrera 9 # 12-34"));
+    }
+
+    @Test
+    void laEntregaIndicaDeQueTallerSaleYAdondeSeEntrega() {
+        ordenPropia(8, EstadoOrden.REPARADO);
+
+        var r = servicio.crear(clienteUsuario, pedido(TipoDomicilio.ENTREGA, 8L));
+
+        String mensaje = java.net.URLDecoder.decode(r.whatsappUrl().replace("%20", "+"), java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(mensaje.contains("Recoger en el taller: Carrera 9 # 12-34"));
+        assertTrue(mensaje.contains("Entregar en: Calle 15 # 10-20"));
     }
 
     @Test
