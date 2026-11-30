@@ -76,7 +76,7 @@ public class DomicilioService {
         s.setEstado(EstadoDomicilio.PENDIENTE);
         s = domicilios.save(s);
         // El número de la solicitud solo existe después de guardar, y va dentro del mensaje.
-        s.setWhatsappUrl(WhatsAppEnlace.url(destino, mensaje(s, cliente)));
+        s.setWhatsappUrl(WhatsAppEnlace.url(destino, mensaje(s, cliente, config.getTecnico().getDireccionTaller())));
         var u = cliente.getUsuario();
         notificador.aTecnicos(TipoNotificacion.DOMICILIO_NUEVO, "Nueva solicitud de " + nombre(s.getTipo()),
                 u.getNombres() + " " + u.getApellidos() + " pidió una " + nombre(s.getTipo()) + " a domicilio en "
@@ -188,7 +188,7 @@ public class DomicilioService {
         throw new ApiException(HttpStatus.CONFLICT, "El taller aún no configuró un WhatsApp para los domicilios");
     }
 
-    private static String mensaje(SolicitudDomicilio s, Cliente cliente) {
+    private static String mensaje(SolicitudDomicilio s, Cliente cliente, String direccionTaller) {
         var usuario = cliente.getUsuario();
         StringBuilder m = new StringBuilder("Hola, soy ")
                 .append(usuario.getNombres()).append(' ').append(usuario.getApellidos());
@@ -201,9 +201,20 @@ public class DomicilioService {
             m.append(" de mi ").append(d.getMarca()).append(' ').append(d.getModelo())
                     .append(" (código ").append(s.getOrden().getCodigoSeguimiento()).append(')');
         }
-        m.append(".\nDirección: ").append(s.getDireccion());
-        if (s.getBarrio() != null) {
-            m.append(", barrio ").append(s.getBarrio());
+        m.append('.');
+        String domicilio = s.getDireccion() + (s.getBarrio() != null ? ", barrio " + s.getBarrio() : "");
+        String taller = vacioANulo(direccionTaller);
+        // La mensajería necesita las dos puntas del viaje: de dónde recoge y a dónde lleva.
+        if (s.getTipo() == TipoDomicilio.RECOGIDA) {
+            m.append("\nRecoger en: ").append(domicilio);
+            if (taller != null) {
+                m.append("\nLlevar al taller: ").append(taller);
+            }
+        } else {
+            if (taller != null) {
+                m.append("\nRecoger en el taller: ").append(taller);
+            }
+            m.append("\nEntregar en: ").append(domicilio);
         }
         if (s.getReferencias() != null) {
             m.append("\nReferencias: ").append(s.getReferencias());
