@@ -1065,6 +1065,7 @@ const configuracion: ConfiguracionTaller = {
   telefonoWhatsapp: '573001234567',
   mensajeriaNombre: 'Mensajería Valledupar Express',
   mensajeriaWhatsapp: '573005556677',
+  direccionTaller: 'Carrera 9 # 12-34, Valledupar',
   garantiaDiasPorDefecto: 30,
 }
 

@@ -31,7 +31,7 @@ class ModuloCotizacionDtosValidationTest {
     private static ConfiguracionRequest configuracion(
             String tarifa, String margen, String horaInicio, List<String> dias, String telefono) {
         return new ConfiguracionRequest(new BigDecimal(tarifa), new BigDecimal(margen), new BigDecimal("6"),
-                horaInicio, "17:00", dias, telefono, null, null, 30);
+                horaInicio, "17:00", dias, telefono, null, null, null, 30);
     }
 
     @Test

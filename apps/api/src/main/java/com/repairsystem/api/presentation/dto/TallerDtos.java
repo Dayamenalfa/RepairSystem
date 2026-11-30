@@ -39,6 +39,7 @@ public final class TallerDtos {
             @Pattern(regexp = "^(\\+?\\d{10,15})?$", message = "El WhatsApp del taller debe tener entre 10 y 15 dígitos") String telefonoWhatsapp,
             @Size(max = 80, message = "El nombre de la mensajería admite máximo 80 caracteres") String mensajeriaNombre,
             @Pattern(regexp = "^(\\+?\\d{10,15})?$", message = "El WhatsApp de la mensajería debe tener entre 10 y 15 dígitos") String mensajeriaWhatsapp,
+            @Size(max = 200, message = "La dirección del taller admite máximo 200 caracteres") String direccionTaller,
             @NotNull(message = "La garantía por defecto es obligatoria")
             @Min(value = 0, message = "La garantía no puede ser negativa")
             @Max(value = 365, message = "La garantía no puede superar 365 días") Integer garantiaDiasPorDefecto) {
@@ -58,6 +59,7 @@ public final class TallerDtos {
             String telefonoWhatsapp,
             String mensajeriaNombre,
             String mensajeriaWhatsapp,
+            String direccionTaller,
             int garantiaDiasPorDefecto) {
 
         public static ConfiguracionResponse completa(ConfiguracionTaller c) {
@@ -74,7 +76,7 @@ public final class TallerDtos {
                     c.getHoraInicio().format(HORA), c.getHoraFin().format(HORA),
                     c.getDiasLaborales().isBlank() ? List.of() : Arrays.asList(c.getDiasLaborales().split(",")),
                     c.getTelefonoWhatsapp(), c.getMensajeriaNombre(), c.getMensajeriaWhatsapp(),
-                    c.getGarantiaDiasPorDefecto());
+                    c.getTecnico().getDireccionTaller(), c.getGarantiaDiasPorDefecto());
         }
     }
 }
